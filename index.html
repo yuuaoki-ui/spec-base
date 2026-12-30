@@ -27,31 +27,49 @@
         <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold">SB</div>
         <div>
           <div class="text-sm font-extrabold leading-tight">SPEC BASE</div>
-          <div class="text-[11px] text-sky-200">株式会社青木工務店｜ダウンロード安定版</div>
+          <div id="role-subtitle" class="text-[11px] text-sky-200">株式会社青木工務店｜マスタ表示</div>
         </div>
-        <span id="save-badge" class="ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-          準備完了
+        <span id="sync-badge" class="ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+          表示OK
         </span>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 text-xs">
+        <select id="role-select" onchange="switchRole(this.value)" class="rounded-lg bg-amber-100 text-slate-900 font-bold px-2.5 py-1.5">
+          <option value="master">工務店側（マスタ）</option>
+          <option value="staff">工務店社員（原価非表示）</option>
+          <option value="customer">施主様（閲覧・コメント）</option>
+        </select>
         <select id="pj-select" onchange="switchProject(this.value)" class="rounded-lg bg-white text-slate-900 font-bold px-2.5 py-1.5"></select>
-        <button type="button" onclick="createProject()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold transition">＋ 新規物件</button>
+        <button id="btn-new-pj" type="button" onclick="createProject()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold transition">＋ 新規物件</button>
         <button type="button" onclick="manualSave()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold transition">保存</button>
-        <button type="button" onclick="downloadJson()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 font-bold transition">JSON保存</button>
         <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 font-bold transition">印刷</button>
       </div>
     </div>
   </header>
 
+  <!-- ルーム／専用URLバー -->
+  <section id="room-bar" class="no-print bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-bold text-slate-500">物件ルームID:</span>
+        <input id="room-id-input" type="text" class="rounded-lg border border-slate-300 px-2.5 py-1 font-mono font-bold text-slate-800 w-44">
+        <button type="button" onclick="applyRoomId()" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold">切替</button>
+        <button type="button" onclick="copyRoleUrl('staff')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 font-bold">社員URLコピー</button>
+        <button type="button" onclick="copyRoleUrl('customer')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-bold">施主URLコピー</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="gas-url-input" type="text" placeholder="GAS WebアプリURL (末尾 /exec)" class="rounded-lg border border-slate-300 px-2.5 py-1 font-mono text-[11px] text-slate-800 w-56">
+        <button type="button" onclick="applyGasUrl()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">GAS接続</button>
+        <button type="button" onclick="loadFromGas(true)" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-bold">再読込</button>
+      </div>
+      <div id="sync-meta" class="text-[11px] text-slate-500 font-mono">ローカル／共有メモリ同期</div>
+    </div>
+  </section>
+
   <!-- タブ -->
   <nav class="no-print bg-white border-b border-slate-200 sticky top-[60px] z-20">
-    <div class="max-w-6xl mx-auto px-4 py-2 flex gap-2 overflow-x-auto">
-      <button type="button" data-tab="projects" onclick="switchTab('projects')" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white">0. 物件一覧</button>
-      <button type="button" data-tab="sash" onclick="switchTab('sash')" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">6. 冊子表</button>
-      <button type="button" data-tab="meetings" onclick="switchTab('meetings')" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">1. 打ち合わせ・コメント</button>
-      <button type="button" data-tab="backup" onclick="switchTab('backup')" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">JSON書出/読込</button>
-    </div>
+    <div id="tab-bar" class="max-w-6xl mx-auto px-4 py-2 flex gap-1.5 overflow-x-auto"></div>
   </nav>
 
   <!-- メイン -->
@@ -71,18 +89,199 @@
       </div>
     </section>
 
-    <section id="panel-projects" class="panel space-y-4"></section>
-    <section id="panel-sash" class="panel hidden space-y-4"></section>
-    <section id="panel-meetings" class="panel hidden space-y-4"></section>
-    <section id="panel-backup" class="panel hidden space-y-4"></section>
+    <div id="panels-container" class="space-y-4"></div>
   </main>
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl"></div>
+  <div id="err-banner" class="hidden fixed inset-x-4 top-20 z-50 rounded-2xl bg-rose-900 text-white text-xs font-bold p-4 shadow-2xl"></div>
 
   <script>
-    const STORE_KEY = 'spec_base_stable_v1';
+    const TABS = [
+      { id: 'projects', label: '0. 物件一覧', role: 'staff' },
+      { id: 'meetings', label: '1. 打ち合わせ', role: 'customer' },
+      { id: 'exterior', label: '2. 外壁', role: 'customer' },
+      { id: 'roof', label: '3. 屋根', role: 'customer' },
+      { id: 'insulation', label: '4. 断熱', role: 'customer' },
+      { id: 'sash', label: '6. 冊子表', role: 'customer' },
+      { id: 'fixtures', label: '7. 建具', role: 'customer' },
+      { id: 'interior', label: '8. 内装', role: 'customer' },
+      { id: 'kitchen', label: '9. キッチン', role: 'customer' },
+      { id: 'bath', label: '10. 浴室', role: 'customer' },
+      { id: 'toilet', label: '11. 洗面・トイレ', role: 'customer' },
+      { id: 'electric', label: '12. 電気・照明', role: 'customer' },
+      { id: 'solar', label: '13. 太陽光・蓄電池', role: 'customer' },
+      { id: 'photos', label: '現場写真', role: 'customer' },
+      { id: 'estimate', label: '14. 概算・確認', role: 'staff' },
+      { id: 'orders', label: '発注書・原価', role: 'master' },
+      { id: 'share', label: '共有設定', role: 'master' }
+    ];
+
+    function defaultProductLinks() {
+      return {
+        exterior: [
+          { id: 'def_ext_1', title: '【遮熱透湿防水シート】住実 JAB22', url: 'https://www.jujitsu.co.jp/' },
+          { id: 'def_ext_2', title: '【防水・付帯部材】城東テクノ（オーバーハング・目地ハット・床ガラリ）', url: 'https://www.joto.com/' },
+          { id: 'def_ext_3', title: '【枠セット】FUKUBI 開戸UR-135 3方枠', url: 'https://www.fukuvi.co.jp/' },
+          { id: 'def_ext_4', title: '【玄関タイル】LIXIL ヴェスパ（600×300 / 300×300）', url: 'https://www.lixil.co.jp/lineup/tile/' }
+        ],
+        roof: [
+          { id: 'def_roof_1', title: '【ルーフィング】TAJIMA PカラーEX+', url: 'https://www.tajima.jp/' },
+          { id: 'def_roof_2', title: '【耐力面材・石膏ボード】吉野石膏（タイガーEXハイパー等）', url: 'https://yoshino-gypsum.com/' }
+        ],
+        insulation: [
+          { id: 'def_ins_1', title: '【基礎・床断熱】カネライトフォームスーパー（E-Ⅲ）', url: 'https://www.kaneka.co.jp/kanelite/' },
+          { id: 'def_ins_2', title: '【吹付断熱】ジャパン断熱', url: 'https://www.japan-dannetsu.co.jp/' },
+          { id: 'def_ins_3', title: '【制震ダンパー】IB ミューダムRH', url: 'https://www.ib-d.co.jp/' },
+          { id: 'def_ins_4', title: '【換気システム】換気部材・給排気', url: 'https://sumai.panasonic.jp/air/' }
+        ],
+        sash: [
+          { id: 'def_sash_1', title: '【サッシ・窓】LIXIL / YKK AP', url: 'https://www.lixil.co.jp/lineup/window/' },
+          { id: 'def_sash_2', title: '【玄関ドア】LIXIL ジエスタ2', url: 'https://www.lixil.co.jp/lineup/entrance_door/' }
+        ],
+        fixtures: [
+          { id: 'def_fix_1', title: '【室内建具・階段】Panasonic ベリティス', url: 'https://sumai.panasonic.jp/interior/veritis/' },
+          { id: 'def_fix_2', title: '【室内物干し】ZENIYA HOSUBA（ZH18MT）', url: 'https://www.zeniya.co.jp/' }
+        ],
+        interior: [
+          { id: 'def_int_1', title: '【石膏ボード】吉野石膏 ハイクリーンスカットボード', url: 'https://yoshino-gypsum.com/' },
+          { id: 'def_int_2', title: '【壁紙・クロス】サンゲツ', url: 'https://www.sangetsu.co.jp/product/' },
+          { id: 'def_int_3', title: '【床材】Panasonic ベリティスフロアー', url: 'https://sumai.panasonic.jp/interior/flooring/' }
+        ],
+        kitchen: [
+          { id: 'def_kit_1', title: '【キッチン】クリナップ / LIXIL / タカラスタンダード', url: 'https://cleanup.jp/kitchen/' }
+        ],
+        bath: [
+          { id: 'def_bath_1', title: '【ユニットバス】TOTO / LIXIL / Panasonic', url: 'https://jp.toto.com/products/bath/' }
+        ],
+        toilet: [
+          { id: 'def_toi_1', title: '【洗面（サブ）】Panasonic Mライン', url: 'https://sumai.panasonic.jp/dressing/mline/' },
+          { id: 'def_toi_2', title: '【トイレ】TOTO / LIXIL', url: 'https://jp.toto.com/products/toilet/' }
+        ],
+        electric: [
+          { id: 'def_ele_1', title: '【照明一式】Panasonic 住宅照明', url: 'https://www2.panasonic.biz/jp/lighting/' },
+          { id: 'def_ele_2', title: '【換気フード】外部換気フード・パイプファン', url: 'https://sumai.panasonic.jp/air/' }
+        ],
+        solar: [
+          { id: 'def_sol_1', title: '【太陽光・蓄電池】Panasonic 創蓄連携', url: 'https://sumai.panasonic.jp/solar/' }
+        ]
+      };
+    }
+
+    function getQueryParam(names) {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        for (const n of names) {
+          const v = (sp.get(n) || '').trim();
+          if (v) return v;
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    let role = ['master', 'staff', 'customer'].includes(getQueryParam(['role'])) ? getQueryParam(['role']) : 'master';
+    let isolatedMode = getQueryParam(['isolated']) === '1';
+    let roomId = getQueryParam(['pj', 'id', 'room']) || 'pj_1';
     let activeTab = 'projects';
-    let db = { activeId: 'pj_1', projects: [] };
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyYmdLRxuiGK-6pAXJ-d51a6lGXnYJ15z4bArJahvrQcz4v6OH9jLFNQpYMEQ2td3c/exec';
+    let gasUrl = getQueryParam(['gas']) || DEFAULT_GAS_URL;
+    let gasSaveTimer = null;
+
+    function loadGasUrl() {
+      if (gasUrl) return gasUrl;
+      try {
+        gasUrl = localStorage.getItem('SB_GAS_URL') || DEFAULT_GAS_URL;
+      } catch (e) {}
+      try {
+        if (!gasUrl && typeof window.name === 'string' && window.name.includes('SB_GAS_URL:')) {
+          const m = window.name.match(/SB_GAS_URL:([^\n]+)/);
+          if (m && m[1]) gasUrl = m[1].trim();
+        }
+      } catch (e) {}
+      return gasUrl;
+    }
+
+    function setSyncBadge(text, ok = true) {
+      const badge = document.getElementById('sync-badge');
+      if (badge) {
+        badge.textContent = text;
+        badge.className = ok
+          ? 'ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+          : 'ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30';
+      }
+      const meta = document.getElementById('sync-meta');
+      if (meta) meta.textContent = gasUrl ? `GAS接続中: ${gasUrl.slice(0, 36)}...` : 'ローカル／共有メモリ同期';
+    }
+
+    async function loadFromGas(showToast = false) {
+      const url = loadGasUrl();
+      if (!url) {
+        setSyncBadge('ローカル保存', false);
+        return;
+      }
+      try {
+        setSyncBadge('読込中...', false);
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=load&t=${Date.now()}`, { method: 'GET' });
+        const data = await res.json();
+        if (data && data.ok && data.payload && Array.isArray(data.payload.projects) && data.payload.projects.length) {
+          db = data.payload;
+          if (!db.projects.some(p => p.id === roomId)) {
+            db.projects.unshift(createProjectObj(roomId, `物件 ${roomId}`, '', ''));
+          }
+          db.projects.forEach((p) => {
+            if (!p.productLinks || typeof p.productLinks !== 'object') p.productLinks = defaultProductLinks();
+          });
+          saveLocal(false, true);
+          renderAll();
+          setSyncBadge('クラウド同期済', true);
+          if (showToast) toast('Driveから最新データを読み込みました');
+        } else {
+          setSyncBadge('クラウド空（保存待機）', false);
+        }
+      } catch (err) {
+        setSyncBadge('読込エラー', false);
+        if (showToast) toast('GAS読込に失敗しました');
+      }
+    }
+
+    async function saveToGas(showToast = false) {
+      const url = loadGasUrl();
+      if (!url) return;
+      try {
+        setSyncBadge('保存中...', false);
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveState', payload: db })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          setSyncBadge('クラウド保存済', true);
+          if (showToast) toast('Google Driveへ保存しました');
+        } else {
+          setSyncBadge('保存エラー', false);
+          if (showToast) toast('Drive保存エラー');
+        }
+      } catch (err) {
+        setSyncBadge('保存エラー', false);
+        if (showToast) toast('GAS通信エラー');
+      }
+    }
+
+    function applyGasUrl() {
+      const inp = document.getElementById('gas-url-input');
+      const val = (inp && inp.value || '').trim();
+      gasUrl = val;
+      try {
+        localStorage.setItem('SB_GAS_URL', val);
+      } catch (e) {}
+      if (!val) {
+        setSyncBadge('ローカル保存', false);
+        toast('GAS接続を解除しました');
+        return;
+      }
+      loadFromGas(true);
+    }
 
     function todayStr() {
       const d = new Date();
@@ -106,11 +305,9 @@
 
     function defaultSash() {
       return [
-        { id: 's1', room: 'ランドリールーム', code: 'AW1', model: '11903', size: 'H370W1235', kind: '滑り出し', note: '' },
-        { id: 's2', room: 'トイレ', code: 'AW2', model: '03609', size: 'H970W405', kind: '縦滑り出し', note: '' },
-        { id: 's3', room: '玄関', code: 'AW3', model: '119023', size: 'H300W1235', kind: 'FIX', note: '' },
-        { id: 's4', room: 'リビング', code: 'AW4', model: '25122', size: 'H2230W2550', kind: 'テラス戸', note: '電動シャッター' },
-        { id: 's5', room: 'キッチン', code: 'AW5', model: '02613', size: 'H1370W300', kind: '縦滑り出し', note: '' }
+        { id: 's1', room: 'ランドリールーム', code: 'AW1', model: '11903', size: 'H370W1235', kind: '滑り出し', cost: 24000, note: '' },
+        { id: 's2', room: 'トイレ', code: 'AW2', model: '03609', size: 'H970W405', kind: '縦滑り出し', cost: 18500, note: '' },
+        { id: 's3', room: 'リビング', code: 'AW4', model: '25122', size: 'H2230W2550', kind: 'テラス戸', cost: 142000, note: '電動シャッター' }
       ];
     }
 
@@ -119,55 +316,92 @@
         id,
         updatedAt: todayStr(),
         meta: { name, client, place },
+        specs: {},
+        links: {},
+        productLinks: defaultProductLinks(),
         sash: defaultSash(),
-        comments: []
+        comments: [],
+        photos: [],
+        ordersNote: ''
       };
     }
 
-    function loadDb() {
+    let db = {
+      activeId: roomId,
+      projects: [
+        createProjectObj(roomId, '山田 太郎 様邸新築工事', '山田 太郎 様邸', '栃木県宇都宮市 / 青木悠')
+      ]
+    };
+
+    function loadLocal() {
       try {
-        const raw = localStorage.getItem(STORE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-            return parsed;
+        if (typeof window.name === 'string' && window.name.startsWith('SB_ROLES:')) {
+          const parsed = JSON.parse(window.name.slice(9));
+          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length) {
+            db = parsed;
           }
         }
       } catch (e) {}
-      try {
-        if (typeof window.name === 'string' && window.name.startsWith('SB_DB:')) {
-          const parsed = JSON.parse(window.name.slice(6));
-          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-            return parsed;
-          }
+      if (!db.projects.some(p => p.id === roomId)) {
+        const pj = createProjectObj(roomId, `物件 ${roomId}`, '', '');
+        db.projects.unshift(pj);
+        db.activeId = roomId;
+      }
+      db.projects.forEach((p) => {
+        if (!p.productLinks || typeof p.productLinks !== 'object') {
+          p.productLinks = defaultProductLinks();
         }
-      } catch (e) {}
-      const p1 = createProjectObj('pj_1', '山田 太郎 様邸新築工事', '山田 太郎 様邸', '栃木県宇都宮市 / 青木悠');
-      return { activeId: p1.id, projects: [p1] };
+      });
     }
 
-    function saveDb(silent) {
-      const cur = currentProject();
-      if (cur) cur.updatedAt = todayStr();
-      let ok = false;
+    function saveLocal(show = false, skipCloud = false) {
       try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(db));
-        ok = true;
+        const cur = currentProject();
+        if (cur) cur.updatedAt = todayStr();
+        window.name = 'SB_ROLES:' + JSON.stringify(db);
       } catch (e) {}
-      try {
-        window.name = 'SB_DB:' + JSON.stringify(db);
-      } catch (e) {}
-      const badge = document.getElementById('save-badge');
-      if (badge) badge.textContent = ok ? `保存済み (${todayStr()})` : 'メモリ保持中';
-      if (!silent) toast(ok ? '保存しました' : '画面内に反映しました');
-    }
-
-    function manualSave() {
-      saveDb(false);
+      if (show && !gasUrl) toast('保存しました');
+      if (!skipCloud && gasUrl) {
+        clearTimeout(gasSaveTimer);
+        setSyncBadge('保存待ち...', false);
+        gasSaveTimer = setTimeout(() => saveToGas(show), 400);
+      }
     }
 
     function currentProject() {
-      return db.projects.find(p => p.id === db.activeId) || db.projects[0];
+      return db.projects.find(p => p.id === (isolatedMode ? roomId : db.activeId)) || db.projects[0];
+    }
+
+    function canEdit() {
+      return role === 'master' || role === 'staff';
+    }
+
+    function canSeeCost() {
+      return role === 'master';
+    }
+
+    function allowedTabs() {
+      if (role === 'master') return TABS;
+      if (role === 'staff') return TABS.filter(t => t.role !== 'master');
+      return TABS.filter(t => t.role === 'customer');
+    }
+
+    function switchRole(nextRole) {
+      role = nextRole;
+      const allowed = allowedTabs();
+      if (!allowed.some(t => t.id === activeTab)) {
+        activeTab = allowed[0] ? allowed[0].id : 'meetings';
+      }
+      renderAll();
+      toast(role === 'master' ? 'マスタ表示' : role === 'staff' ? '社員表示（原価非表示）' : '施主様表示');
+    }
+
+    function switchProject(id) {
+      if (!id) return;
+      db.activeId = id;
+      roomId = id;
+      saveLocal(false);
+      renderAll();
     }
 
     function createProject() {
@@ -175,262 +409,465 @@
       const pj = createProjectObj(id, '新規物件', '', '');
       db.projects.unshift(pj);
       db.activeId = id;
-      saveDb(true);
-      syncHeader();
-      render();
-      toast('新規物件を作成しました');
+      roomId = id;
+      saveLocal(true);
+      renderAll();
     }
 
-    function switchProject(id) {
-      if (!id) return;
-      db.activeId = id;
-      saveDb(true);
-      syncHeader();
-      render();
-    }
-
-    function deleteProject(id) {
-      if (db.projects.length <= 1) {
-        toast('最後の1件は削除できません');
-        return;
+    function applyRoomId() {
+      const input = document.getElementById('room-id-input');
+      const val = (input && input.value || '').trim();
+      if (!val) return;
+      roomId = val;
+      if (!db.projects.some(p => p.id === roomId)) {
+        db.projects.unshift(createProjectObj(roomId, `物件 ${roomId}`, '', ''));
       }
-      db.projects = db.projects.filter(p => p.id !== id);
-      if (db.activeId === id) db.activeId = db.projects[0].id;
-      saveDb(true);
-      syncHeader();
-      render();
-      toast('物件を削除しました');
+      db.activeId = roomId;
+      saveLocal(true);
+      renderAll();
     }
 
-    function updateMeta(key, val) {
-      const pj = currentProject();
-      pj.meta[key] = val;
-      saveDb(true);
+    function buildRoleUrl(targetRole) {
+      const base = `${window.location.origin}${window.location.pathname}`;
+      const gasPart = gasUrl ? `&gas=${encodeURIComponent(gasUrl)}` : '';
+      return `${base}?pj=${encodeURIComponent(roomId)}&role=${encodeURIComponent(targetRole)}&isolated=1${gasPart}`;
     }
 
-    function switchTab(tab) {
-      activeTab = tab;
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        btn.className = active
-          ? 'tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white'
-          : 'tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
-      });
-      document.querySelectorAll('.panel').forEach(p => {
-        p.classList.toggle('hidden', p.id !== `panel-${tab}`);
-      });
-      render();
-    }
-
-    function syncHeader() {
-      const pj = currentProject();
-      const sel = document.getElementById('pj-select');
-      if (sel) {
-        sel.innerHTML = db.projects.map(p =>
-          `<option value="${esc(p.id)}" ${p.id === pj.id ? 'selected' : ''}>${esc(p.meta.name || '(名称未設定)')}</option>`
-        ).join('');
+    function copyRoleUrl(targetRole) {
+      const url = buildRoleUrl(targetRole);
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(`${targetRole === 'staff' ? '社員' : '施主'}URLをコピーしました`);
+      } catch (e) {
+        toast('コピーできませんでした');
       }
-      const n = document.getElementById('meta-name');
-      const c = document.getElementById('meta-client');
-      const pl = document.getElementById('meta-place');
-      if (n) n.value = pj.meta.name || '';
-      if (c) c.value = pj.meta.client || '';
-      if (pl) pl.value = pj.meta.place || '';
     }
 
-    function render() {
-      const pj = currentProject();
-
-      document.getElementById('panel-projects').innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 class="text-base font-extrabold text-slate-900">物件一覧（${db.projects.length}件）</h2>
-            <button type="button" onclick="createProject()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">＋ 新規物件</button>
-          </div>
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-xs">
-              <thead class="bg-slate-100 text-slate-700">
-                <tr>
-                  <th class="p-2.5 text-left">工事名</th>
-                  <th class="p-2.5 text-left">施主様</th>
-                  <th class="p-2.5 text-left">建築地・担当</th>
-                  <th class="p-2.5 text-center">冊子行数</th>
-                  <th class="p-2.5 text-center">コメント</th>
-                  <th class="p-2.5 text-center">更新日</th>
-                  <th class="p-2.5 text-center">操作</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-200">
-                ${db.projects.map(p => `
-                  <tr class="${p.id === pj.id ? 'bg-blue-50/70' : ''}">
-                    <td class="p-2.5 font-bold">${esc(p.meta.name || '(名称未設定)')}</td>
-                    <td class="p-2.5">${esc(p.meta.client || '')}</td>
-                    <td class="p-2.5">${esc(p.meta.place || '')}</td>
-                    <td class="p-2.5 text-center tabular">${(p.sash || []).length}件</td>
-                    <td class="p-2.5 text-center tabular">${(p.comments || []).length}件</td>
-                    <td class="p-2.5 text-center tabular">${esc(p.updatedAt || '')}</td>
-                    <td class="p-2.5 text-center space-x-1 whitespace-nowrap">
-                      <button type="button" onclick="switchProject('${esc(p.id)}');switchTab('sash')" class="px-2.5 py-1 rounded bg-slate-900 text-white font-bold">開く</button>
-                      <button type="button" onclick="deleteProject('${esc(p.id)}')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">削除</button>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
-
-      const sash = pj.sash || [];
-      document.getElementById('panel-sash').innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 class="text-base font-extrabold text-slate-900">6. 冊子表（${sash.length}行）</h2>
-            <div class="flex gap-2">
-              <button type="button" onclick="addSashRow()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">＋ 行を追加</button>
-              <button type="button" onclick="manualSave()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">保存</button>
-              <button type="button" onclick="resetSash()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold">標準に戻す</button>
-            </div>
-          </div>
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-xs">
-              <thead class="bg-slate-100 text-slate-700">
-                <tr>
-                  <th class="p-2 text-left">部屋</th>
-                  <th class="p-2 text-left">記号</th>
-                  <th class="p-2 text-left">型番</th>
-                  <th class="p-2 text-left">サイズ</th>
-                  <th class="p-2 text-left">種別</th>
-                  <th class="p-2 text-left">備考</th>
-                  <th class="p-2 text-center w-16">削除</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-200">
-                ${sash.map((row, i) => `
-                  <tr>
-                    <td class="p-1.5"><input class="w-full border border-slate-300 rounded px-2 py-1" value="${esc(row.room)}" onchange="updSash(${i},'room',this.value)"></td>
-                    <td class="p-1.5"><input class="w-20 border border-slate-300 rounded px-2 py-1" value="${esc(row.code)}" onchange="updSash(${i},'code',this.value)"></td>
-                    <td class="p-1.5"><input class="w-24 border border-slate-300 rounded px-2 py-1" value="${esc(row.model)}" onchange="updSash(${i},'model',this.value)"></td>
-                    <td class="p-1.5"><input class="w-28 border border-slate-300 rounded px-2 py-1" value="${esc(row.size)}" onchange="updSash(${i},'size',this.value)"></td>
-                    <td class="p-1.5"><input class="w-24 border border-slate-300 rounded px-2 py-1" value="${esc(row.kind)}" onchange="updSash(${i},'kind',this.value)"></td>
-                    <td class="p-1.5"><input class="w-full border border-slate-300 rounded px-2 py-1" value="${esc(row.note)}" onchange="updSash(${i},'note',this.value)"></td>
-                    <td class="p-1.5 text-center"><button type="button" onclick="delSashRow(${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">×</button></td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
-
-      const comments = pj.comments || [];
-      document.getElementById('panel-meetings').innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <h2 class="text-base font-extrabold text-slate-900">1. 打ち合わせ・お施主様コメント</h2>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="new-comment" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs" placeholder="コメントや依頼事項を入力">
-            <button type="button" onclick="addComment()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">追加</button>
-          </div>
-          <div class="space-y-2">
-            ${comments.map(c => `
-              <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs">
-                <div class="font-bold text-blue-900">${esc(c.date)}</div>
-                <div class="mt-0.5 text-slate-800">${esc(c.text)}</div>
-              </div>
-            `).join('') || '<div class="text-xs text-slate-500">コメントはまだありません。</div>'}
-          </div>
-        </div>
-      `;
-
-      document.getElementById('panel-backup').innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <h2 class="text-base font-extrabold text-slate-900">JSON バックアップ / 復元</h2>
-          <textarea id="json-box" rows="10" class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono">${esc(JSON.stringify(db, null, 2))}</textarea>
-          <div class="flex gap-2">
-            <button type="button" onclick="importJson()" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">JSONから復元</button>
-          </div>
-        </div>
-      `;
+    function updateMeta(k, v) {
+      if (!canEdit()) return;
+      currentProject().meta[k] = v;
+      saveLocal(false);
     }
 
-    function updSash(i, key, val) {
+    function updateSpec(k, v) {
+      if (!canEdit()) return;
+      currentProject().specs[k] = v;
+      saveLocal(false);
+    }
+
+    function updateLink(k, v) {
+      if (!canEdit()) return;
+      currentProject().links[k] = v;
+      saveLocal(false);
+    }
+
+    function updateSubSpec(tabId, key, val) {
+      if (!canEdit()) return;
       const pj = currentProject();
-      pj.sash[i][key] = val;
-      saveDb(true);
+      if (!pj.subSpecs || typeof pj.subSpecs !== 'object') pj.subSpecs = {};
+      if (!pj.subSpecs[tabId] || typeof pj.subSpecs[tabId] !== 'object') pj.subSpecs[tabId] = {};
+      pj.subSpecs[tabId][key] = val;
+      saveLocal(false);
+    }
+
+    function switchTab(tabId) {
+      activeTab = tabId;
+      renderAll();
     }
 
     function addSashRow() {
+      if (!canEdit()) return;
       const pj = currentProject();
-      pj.sash.push({ id: 's_' + Date.now(), room: '', code: '', model: '', size: '', kind: '', note: '' });
-      saveDb(true);
-      render();
+      if (!Array.isArray(pj.sash)) pj.sash = [];
+      pj.sash.push({ id: 's_' + Date.now(), room: '', code: '', model: '', size: '', kind: '', cost: 0, note: '' });
+      saveLocal(false);
+      renderAll();
+    }
+
+    function updSash(i, key, val) {
+      if (!canEdit()) return;
+      const pj = currentProject();
+      if (!pj.sash || !pj.sash[i]) return;
+      pj.sash[i][key] = key === 'cost' ? Number(val || 0) : val;
+      saveLocal(false);
     }
 
     function delSashRow(i) {
+      if (!canEdit()) return;
       const pj = currentProject();
+      if (!Array.isArray(pj.sash)) return;
       pj.sash.splice(i, 1);
-      saveDb(false);
-      render();
+      saveLocal(true);
+      renderAll();
     }
 
-    function resetSash() {
+    function addProductLink(tabId) {
+      if (!canEdit()) return;
+      const titleEl = document.getElementById('prod-link-title');
+      const urlEl = document.getElementById('prod-link-url');
+      const url = (urlEl && urlEl.value || '').trim();
+      if (!url) {
+        toast('URLを入力してください');
+        return;
+      }
+      const title = (titleEl && titleEl.value || '').trim() || url;
       const pj = currentProject();
-      pj.sash = defaultSash();
-      saveDb(false);
-      render();
-      toast('冊子表を標準に戻しました');
+      if (!pj.productLinks || typeof pj.productLinks !== 'object') pj.productLinks = {};
+      if (!Array.isArray(pj.productLinks[tabId])) pj.productLinks[tabId] = [];
+      pj.productLinks[tabId].push({ id: 'pl_' + Date.now(), title, url });
+      saveLocal(true);
+      renderAll();
+    }
+
+    function delProductLink(tabId, id) {
+      if (!canEdit()) return;
+      const pj = currentProject();
+      if (!pj.productLinks || !Array.isArray(pj.productLinks[tabId])) return;
+      pj.productLinks[tabId] = pj.productLinks[tabId].filter(item => item.id !== id);
+      saveLocal(true);
+      renderAll();
+    }
+
+    function restoreDefaultProductLinks(tabId) {
+      if (!canEdit()) return;
+      const pj = currentProject();
+      if (!pj.productLinks || typeof pj.productLinks !== 'object') pj.productLinks = {};
+      const defaults = defaultProductLinks();
+      pj.productLinks[tabId] = Array.isArray(defaults[tabId]) ? defaults[tabId].map(x => ({ ...x })) : [];
+      saveLocal(true);
+      renderAll();
     }
 
     function addComment() {
-      const input = document.getElementById('new-comment');
-      const text = (input && input.value || '').trim();
-      if (!text) return;
+      const inp = document.getElementById('new-comment');
+      const txt = (inp && inp.value || '').trim();
+      if (!txt) return;
       const pj = currentProject();
-      if (!Array.isArray(pj.comments)) pj.comments = [];
-      pj.comments.unshift({ id: 'c_' + Date.now(), date: todayStr(), text });
-      saveDb(false);
-      render();
+      pj.comments.unshift({ id: 'c_' + Date.now(), date: todayStr(), role, text: txt });
+      saveLocal(true);
+      renderAll();
     }
 
-    function downloadJson() {
-      try {
-        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `spec_base_${todayStr()}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        toast('JSONを保存しました');
-      } catch (e) {
-        toast('JSON保存に失敗しました');
+    function handleBulkPhotos(files) {
+      if (!canEdit() || !files || !files.length) return;
+      const pj = currentProject();
+      const list = Array.from(files);
+      let done = 0;
+      list.forEach((f) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          pj.photos.unshift({
+            id: 'ph_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            name: f.name,
+            date: todayStr(),
+            note: '',
+            dataUrl: reader.result
+          });
+          done++;
+          if (done === list.length) {
+            saveLocal(true);
+            renderAll();
+          }
+        };
+        reader.readAsDataURL(f);
+      });
+    }
+
+    function delPhoto(id) {
+      if (!canEdit()) return;
+      const pj = currentProject();
+      pj.photos = (pj.photos || []).filter(p => p.id !== id);
+      saveLocal(true);
+      renderAll();
+    }
+
+    function manualSave() {
+      saveLocal(true);
+      if (gasUrl) saveToGas(true);
+    }
+
+    function renderAll() {
+      const pj = currentProject();
+      const allowed = allowedTabs();
+      if (!allowed.some(t => t.id === activeTab)) {
+        activeTab = allowed[0].id;
       }
-    }
 
-    function importJson() {
-      try {
-        const box = document.getElementById('json-box');
-        const parsed = JSON.parse(box.value);
-        if (!parsed || !Array.isArray(parsed.projects)) {
-          toast('形式が正しくありません');
-          return;
-        }
-        db = parsed;
-        saveDb(false);
-        syncHeader();
-        render();
-      } catch (e) {
-        toast('JSONの読み込みに失敗しました');
+      const sub = document.getElementById('role-subtitle');
+      if (sub) {
+        sub.textContent = role === 'master'
+          ? '株式会社青木工務店｜マスタ表示'
+          : role === 'staff'
+            ? '株式会社青木工務店｜社員表示（仕入値・原価非表示）'
+            : '株式会社青木工務店｜施主様表示（閲覧・コメント）';
       }
+
+      const roleSel = document.getElementById('role-select');
+      if (roleSel) roleSel.value = role;
+
+      const pjSel = document.getElementById('pj-select');
+      if (pjSel) {
+        pjSel.classList.toggle('hidden', isolatedMode || role === 'customer');
+        pjSel.innerHTML = db.projects.map(p => `<option value="${esc(p.id)}" ${p.id === pj.id ? 'selected' : ''}>${esc(p.meta.name || p.id)}</option>`).join('');
+      }
+
+      const btnNew = document.getElementById('btn-new-pj');
+      if (btnNew) btnNew.classList.toggle('hidden', !canEdit() || isolatedMode);
+
+      const roomBar = document.getElementById('room-bar');
+      if (roomBar) roomBar.classList.toggle('hidden', role !== 'master');
+
+      const roomInput = document.getElementById('room-id-input');
+      if (roomInput) roomInput.value = roomId;
+
+      const gasInput = document.getElementById('gas-url-input');
+      if (gasInput && document.activeElement !== gasInput) gasInput.value = gasUrl;
+
+      const metaName = document.getElementById('meta-name');
+      const metaClient = document.getElementById('meta-client');
+      const metaPlace = document.getElementById('meta-place');
+      if (metaName) { metaName.value = pj.meta.name || ''; metaName.disabled = !canEdit(); }
+      if (metaClient) { metaClient.value = pj.meta.client || ''; metaClient.disabled = !canEdit(); }
+      if (metaPlace) { metaPlace.value = pj.meta.place || ''; metaPlace.disabled = !canEdit(); }
+
+      const tabBar = document.getElementById('tab-bar');
+      if (tabBar) {
+        tabBar.innerHTML = allowed.map(t => {
+          const active = t.id === activeTab;
+          return `<button type="button" onclick="switchTab('${t.id}')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}">${esc(t.label)}</button>`;
+        }).join('');
+      }
+
+      const container = document.getElementById('panels-container');
+      if (!container) return;
+
+      if (activeTab === 'projects') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-base font-extrabold mb-3">物件一覧（${isolatedMode ? '専用URL表示中の1件' : db.projects.length + '件'}）</h2>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-100"><tr><th class="p-2.5 text-left">工事名</th><th class="p-2.5 text-left">施主様</th><th class="p-2.5 text-left">担当・建築地</th><th class="p-2.5 text-center">操作</th></tr></thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${(isolatedMode ? [pj] : db.projects).map(p => `
+                    <tr>
+                      <td class="p-2.5 font-bold">${esc(p.meta.name || p.id)}</td>
+                      <td class="p-2.5">${esc(p.meta.client || '')}</td>
+                      <td class="p-2.5">${esc(p.meta.place || '')}</td>
+                      <td class="p-2.5 text-center"><button type="button" onclick="switchProject('${esc(p.id)}');switchTab('sash')" class="px-2.5 py-1 rounded bg-slate-900 text-white font-bold">開く</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'meetings') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h2 class="text-base font-extrabold">1. 打ち合わせ・コメント</h2>
+            <div class="flex gap-2">
+              <input id="new-comment" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs" placeholder="コメントを入力">
+              <button type="button" onclick="addComment()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">追加</button>
+            </div>
+            <div class="space-y-2">
+              ${(pj.comments || []).map(c => `<div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs"><div class="font-bold text-blue-900">${esc(c.date)}（${esc(c.role)}）</div><div class="mt-0.5">${esc(c.text)}</div></div>`).join('') || '<div class="text-xs text-slate-500">コメントはまだありません。</div>'}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'sash') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold">6. 冊子表（${(pj.sash || []).length}行）</h2>
+              ${canEdit() ? '<button type="button" onclick="addSashRow()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">＋ 行を追加</button>' : ''}
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-100">
+                  <tr>
+                    <th class="p-2 text-left">部屋</th>
+                    <th class="p-2 text-left">記号</th>
+                    <th class="p-2 text-left">型番</th>
+                    <th class="p-2 text-left">サイズ</th>
+                    <th class="p-2 text-left">種別</th>
+                    ${canSeeCost() ? '<th class="p-2 text-right">仕入値（マスタのみ）</th>' : ''}
+                    <th class="p-2 text-left">備考</th>
+                    ${canEdit() ? '<th class="p-2 text-center w-14">削除</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${(pj.sash || []).map((r, i) => `
+                    <tr>
+                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-full border border-slate-300 rounded px-2 py-1" value="${esc(r.room)}" onchange="updSash(${i},'room',this.value)"></td>
+                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-20 border border-slate-300 rounded px-2 py-1" value="${esc(r.code)}" onchange="updSash(${i},'code',this.value)"></td>
+                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-24 border border-slate-300 rounded px-2 py-1" value="${esc(r.model)}" onchange="updSash(${i},'model',this.value)"></td>
+                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-28 border border-slate-300 rounded px-2 py-1" value="${esc(r.size)}" onchange="updSash(${i},'size',this.value)"></td>
+                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-24 border border-slate-300 rounded px-2 py-1" value="${esc(r.kind)}" onchange="updSash(${i},'kind',this.value)"></td>
+                      ${canSeeCost() ? `<td class="p-1.5 text-right"><input type="number" class="w-24 border border-amber-300 bg-amber-50 rounded px-2 py-1 text-right tabular" value="${esc(r.cost || 0)}" onchange="updSash(${i},'cost',this.value)"></td>` : ''}
+                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-full border border-slate-300 rounded px-2 py-1" value="${esc(r.note)}" onchange="updSash(${i},'note',this.value)"></td>
+                      ${canEdit() ? `<td class="p-1.5 text-center"><button type="button" onclick="delSashRow(${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">×</button></td>` : ''}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'photos') {
+        const photos = pj.photos || [];
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold">現場写真（${photos.length}枚）</h2>
+              ${canEdit() ? '<label class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold cursor-pointer">一括アップロード<input type="file" accept="image/*" multiple class="hidden" onchange="handleBulkPhotos(this.files)"></label>' : ''}
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              ${photos.map(p => `
+                <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                  <img src="${p.dataUrl}" alt="${esc(p.name)}" class="w-full h-36 object-cover">
+                  <div class="p-2 text-[11px] space-y-1">
+                    <div class="font-bold truncate">${esc(p.name)}</div>
+                    <div class="text-slate-500">${esc(p.date)}</div>
+                    ${canEdit() ? `<button type="button" onclick="delPhoto('${esc(p.id)}')" class="text-rose-700 font-bold">削除</button>` : ''}
+                  </div>
+                </div>
+              `).join('') || '<div class="col-span-full text-xs text-slate-500">まだ写真がありません。</div>'}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'orders' && canSeeCost()) {
+        const totalCost = (pj.sash || []).reduce((s, r) => s + Number(r.cost || 0), 0);
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-amber-300 p-5 shadow-sm space-y-3">
+            <h2 class="text-base font-extrabold text-amber-900">発注書・原価（マスタ限定）</h2>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm font-extrabold tabular">冊子仕入値合計: ¥${totalCost.toLocaleString()}</div>
+            <textarea rows="6" oninput="currentProject().ordersNote=this.value;saveLocal(false)" class="w-full border border-slate-300 rounded-xl p-3 text-sm" placeholder="発注番号・仕入先メモ">${esc(pj.ordersNote || '')}</textarea>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'share' && role === 'master') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
+            <h2 class="text-base font-extrabold">物件専用URL（他物件非表示）</h2>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 font-mono break-all">
+              <div><span class="font-sans font-bold text-slate-600">社員URL: </span>${esc(buildRoleUrl('staff'))}</div>
+              <div><span class="font-sans font-bold text-blue-700">施主URL: </span>${esc(buildRoleUrl('customer'))}</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const tabMeta = TABS.find(t => t.id === activeTab) || { label: activeTab };
+      const linkVal = (pj.links && pj.links[activeTab]) || '';
+      const specVal = (pj.specs && pj.specs[activeTab]) || '';
+      const prodLinks = (pj.productLinks && Array.isArray(pj.productLinks[activeTab])) ? pj.productLinks[activeTab] : [];
+      const subCardsMap = {
+        insulation: [
+          { key: 'kanelite', title: '基礎・床断熱（カネライトフォームスーパー E-Ⅲ）', placeholder: '例：910×1820×50 / 360×1820×90、枚数・仕様メモ' },
+          { key: 'spray', title: '吹付断熱（ジャパン断熱）', placeholder: '例：壁・天井吹付厚、UA値目標、施工メモ' },
+          { key: 'damper', title: '制震ダンパー（IB ミューダムRH）', placeholder: '例：設置箇所・本数・仕様メモ' },
+          { key: 'ventilation', title: '換気システム（給排気・換気部材）', placeholder: '例：第一種/第三種換気、メーカー・型番メモ' }
+        ],
+        electric: [
+          { key: 'lighting', title: '照明一式（住宅照明）', placeholder: '例：Panasonic 照明計画・ダウンライト・シーリング仕様' },
+          { key: 'ventHood', title: '外部換気フード・パイプファン', placeholder: '例：外部フード色・型番・防虫網仕様' }
+        ],
+        fixtures: [
+          { key: 'veritis', title: '室内建具・階段（Panasonic ベリティス）', placeholder: '例：ドア色柄・枠色・段板仕様メモ' },
+          { key: 'hosuba', title: '室内物干し（ZENIYA HOSUBA ZH18MT）', placeholder: '例：設置場所・本数・カラーメモ' }
+        ]
+      };
+      const subCards = subCardsMap[activeTab] || [];
+      const subData = (pj.subSpecs && pj.subSpecs[activeTab]) || {};
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-extrabold">${esc(tabMeta.label)}</h2>
+          <div class="space-y-1">
+            <label class="block text-xs font-bold text-slate-600">商品ページ・参考リンク（URL）</label>
+            <div class="flex gap-2">
+              <input ${canEdit() ? '' : 'disabled'} value="${esc(linkVal)}" oninput="updateLink('${activeTab}', this.value)" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs" placeholder="https://...">
+              ${linkVal ? `<a href="${esc(linkVal)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">開く</a>` : ''}
+            </div>
+          </div>
+          ${subCards.length ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${subCards.map(c => `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="text-xs font-extrabold text-slate-800">${esc(c.title)}</div>
+                  <textarea ${canEdit() ? '' : 'disabled'} rows="3" oninput="updateSubSpec('${activeTab}','${c.key}',this.value)" class="w-full border border-slate-300 bg-white rounded-lg p-2.5 text-xs" placeholder="${esc(c.placeholder)}">${esc(subData[c.key] || '')}</textarea>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div class="space-y-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-slate-700">商品URLリスト（標準リンク・追加/削除）</div>
+              ${canEdit() ? `<button type="button" onclick="restoreDefaultProductLinks('${activeTab}')" class="px-2.5 py-1 rounded bg-white border border-slate-300 text-[11px] font-bold text-slate-700">標準リンクに戻す</button>` : ''}
+            </div>
+            ${canEdit() ? `
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="prod-link-title" class="sm:w-52 border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-xs" placeholder="商品名・メモ（任意）">
+                <input id="prod-link-url" class="flex-1 border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-xs" placeholder="https://...">
+                <button type="button" onclick="addProductLink('${activeTab}')" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">＋ 追加</button>
+              </div>
+            ` : ''}
+            <div class="space-y-1.5">
+              ${prodLinks.map(item => `
+                <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate">${esc(item.title)}</div>
+                    <div class="text-[11px] text-slate-500 truncate">${esc(item.url)}</div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <a href="${esc(item.url)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-slate-900 text-white font-bold">開く</a>
+                    ${canEdit() ? `<button type="button" onclick="delProductLink('${activeTab}','${esc(item.id)}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">削除</button>` : ''}
+                  </div>
+                </div>
+              `).join('') || '<div class="text-[11px] text-slate-500">登録済みの商品URLはありません。</div>'}
+            </div>
+          </div>
+          <textarea ${canEdit() ? '' : 'disabled'} rows="8" oninput="updateSpec('${activeTab}', this.value)" class="w-full border border-slate-300 rounded-xl p-3 text-sm" placeholder="仕様メモを入力">${esc(specVal)}</textarea>
+        </div>
+      `;
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      db = loadDb();
-      syncHeader();
-      render();
+    window.addEventListener('error', (ev) => {
+      const b = document.getElementById('err-banner');
+      if (b) {
+        b.classList.remove('hidden');
+        b.textContent = '表示エラー: ' + (ev && ev.message ? ev.message : '不明');
+      }
     });
+
+    loadLocal();
+    loadGasUrl();
+    renderAll();
+    if (gasUrl) {
+      loadFromGas(false);
+    } else {
+      setSyncBadge('ローカル保存', false);
+    }
   </script>
 </body>
 </html>
