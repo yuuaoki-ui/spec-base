@@ -15,6 +15,9 @@
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; }
+      .print-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; }
+      input, select, textarea { border-color: transparent !important; background: transparent !important; appearance: none !important; }
+      @page { size: A4 portrait; margin: 10mm; }
     }
   </style>
 </head>
@@ -22,16 +25,14 @@
 
   <!-- ヘッダー -->
   <header class="no-print sticky top-0 z-30 bg-gradient-to-r from-slate-900 via-slate-800 to-blue-900 text-white shadow-lg">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center font-extrabold">SB</div>
         <div>
           <div class="text-sm font-extrabold leading-tight">SPEC BASE</div>
           <div id="role-subtitle" class="text-[11px] text-sky-200">株式会社青木工務店｜マスタ表示</div>
         </div>
-        <span id="sync-badge" class="ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-          表示OK
-        </span>
+        <span id="sync-badge" class="ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">ローカル保存</span>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -41,833 +42,1233 @@
           <option value="customer">施主様（閲覧・コメント）</option>
         </select>
         <select id="pj-select" onchange="switchProject(this.value)" class="rounded-lg bg-white text-slate-900 font-bold px-2.5 py-1.5"></select>
-        <button id="btn-new-pj" type="button" onclick="createProject()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold transition">＋ 新規物件</button>
-        <button type="button" onclick="manualSave()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold transition">保存</button>
-        <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 font-bold transition">印刷</button>
+        <button id="btn-new-pj" type="button" onclick="createProject()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold">＋ 新規物件</button>
+        <button type="button" onclick="saveLocal(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold">保存</button>
+        <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 font-bold">印刷 / PDF</button>
       </div>
     </div>
   </header>
 
-  <!-- ルーム／専用URLバー -->
-  <section id="room-bar" class="no-print bg-white border-b border-slate-200">
-    <div class="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="font-bold text-slate-500">物件ルームID:</span>
-        <input id="room-id-input" type="text" class="rounded-lg border border-slate-300 px-2.5 py-1 font-mono font-bold text-slate-800 w-44">
-        <button type="button" onclick="applyRoomId()" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold">切替</button>
-        <button type="button" onclick="copyRoleUrl('staff')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 font-bold">社員URLコピー</button>
-        <button type="button" onclick="copyRoleUrl('customer')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-bold">施主URLコピー</button>
+  <!-- 物件情報＆オプション差額サマリー -->
+  <section id="meta-bar" class="no-print bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center text-xs">
+      <div class="md:col-span-3">
+        <label class="block text-[10px] font-bold text-slate-500">工事名</label>
+        <input id="meta-name" type="text" oninput="updateMeta('name', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold">
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <input id="gas-url-input" type="text" placeholder="GAS WebアプリURL (末尾 /exec)" class="rounded-lg border border-slate-300 px-2.5 py-1 font-mono text-[11px] text-slate-800 w-56">
-        <button type="button" onclick="applyGasUrl()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">GAS接続</button>
-        <button type="button" onclick="loadFromGas(true)" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-bold">再読込</button>
+      <div class="md:col-span-3">
+        <label class="block text-[10px] font-bold text-slate-500">施主様</label>
+        <input id="meta-client" type="text" oninput="updateMeta('client', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold">
       </div>
-      <div id="sync-meta" class="text-[11px] text-slate-500 font-mono">ローカル／共有メモリ同期</div>
+      <div class="md:col-span-3">
+        <label class="block text-[10px] font-bold text-slate-500">納品先・担当</label>
+        <input id="meta-place" type="text" oninput="updateMeta('place', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold">
+      </div>
+      <div id="opt-summary-box" class="md:col-span-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl px-4 py-2 text-right">
+        <div class="text-[10px] font-bold text-blue-100">オプション・設備差額合計（税抜）</div>
+        <div id="opt-total-display" class="text-lg font-extrabold tabular">¥0</div>
+      </div>
     </div>
   </section>
 
-  <!-- タブ -->
+  <!-- タブバー -->
   <nav class="no-print bg-white border-b border-slate-200 sticky top-[60px] z-20">
-    <div id="tab-bar" class="max-w-6xl mx-auto px-4 py-2 flex gap-1.5 overflow-x-auto"></div>
+    <div id="tab-bar" class="max-w-7xl mx-auto px-4 py-2 flex gap-1.5 overflow-x-auto"></div>
   </nav>
 
   <!-- メイン -->
-  <main class="max-w-6xl mx-auto px-4 py-6 space-y-5">
-    <section class="no-print bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div>
-        <label class="block text-[11px] font-bold text-slate-500 mb-1">工事名</label>
-        <input id="meta-name" type="text" oninput="updateMeta('name', this.value)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold">
-      </div>
-      <div>
-        <label class="block text-[11px] font-bold text-slate-500 mb-1">施主様</label>
-        <input id="meta-client" type="text" oninput="updateMeta('client', this.value)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold">
-      </div>
-      <div>
-        <label class="block text-[11px] font-bold text-slate-500 mb-1">建築地・担当</label>
-        <input id="meta-place" type="text" oninput="updateMeta('place', this.value)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold">
-      </div>
-    </section>
-
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-4">
     <div id="panels-container" class="space-y-4"></div>
   </main>
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl"></div>
-  <div id="err-banner" class="hidden fixed inset-x-4 top-20 z-50 rounded-2xl bg-rose-900 text-white text-xs font-bold p-4 shadow-2xl"></div>
 
   <script>
     const TABS = [
-      { id: 'projects', label: '0. 物件一覧', role: 'staff' },
-      { id: 'meetings', label: '1. 打ち合わせ', role: 'customer' },
-      { id: 'exterior', label: '2. 外壁', role: 'customer' },
-      { id: 'roof', label: '3. 屋根', role: 'customer' },
-      { id: 'insulation', label: '4. 断熱', role: 'customer' },
-      { id: 'sash', label: '6. 冊子表', role: 'customer' },
-      { id: 'fixtures', label: '7. 建具', role: 'customer' },
-      { id: 'interior', label: '8. 内装', role: 'customer' },
-      { id: 'kitchen', label: '9. キッチン', role: 'customer' },
-      { id: 'bath', label: '10. 浴室', role: 'customer' },
-      { id: 'toilet', label: '11. 洗面・トイレ', role: 'customer' },
-      { id: 'electric', label: '12. 電気・照明', role: 'customer' },
-      { id: 'solar', label: '13. 太陽光・蓄電池', role: 'customer' },
-      { id: 'photos', label: '現場写真', role: 'customer' },
-      { id: 'estimate', label: '14. 概算・確認', role: 'staff' },
+      { id: 'spec', label: '仕様書（全体）', role: 'customer' },
+      { id: 'finish', label: '仕上表（部屋別）', role: 'customer' },
+      { id: 'options', label: '標準・オプション選択', role: 'customer' },
+      { id: 'storage', label: '収納・エアコン', role: 'customer' },
+      { id: 'sash', label: 'サッシ表（冊子表）', role: 'customer' },
+      { id: 'requests', label: 'お施主様依頼事項', role: 'customer' },
+      { id: 'drawings', label: '図面フォルダ', role: 'customer' },
+      { id: 'schedule_docs', label: '工程表フォルダ', role: 'customer' },
+      { id: 'meetings_docs', label: '打ち合わせフォルダ', role: 'customer' },
       { id: 'orders', label: '発注書・原価', role: 'master' },
-      { id: 'share', label: '共有設定', role: 'master' }
+      { id: 'schedule', label: '配送スケジュール', role: 'staff' },
+      { id: 'products', label: '商品リスト', role: 'staff' },
+      { id: 'projects', label: '物件一覧', role: 'staff' }
     ];
-
-    function defaultProductLinks() {
-      return {
-        exterior: [
-          { id: 'def_ext_1', title: '【遮熱透湿防水シート】住実 JAB22', url: 'https://www.jujitsu.co.jp/' },
-          { id: 'def_ext_2', title: '【防水・付帯部材】城東テクノ（オーバーハング・目地ハット・床ガラリ）', url: 'https://www.joto.com/' },
-          { id: 'def_ext_3', title: '【枠セット】FUKUBI 開戸UR-135 3方枠', url: 'https://www.fukuvi.co.jp/' },
-          { id: 'def_ext_4', title: '【玄関タイル】LIXIL ヴェスパ（600×300 / 300×300）', url: 'https://www.lixil.co.jp/lineup/tile/' }
-        ],
-        roof: [
-          { id: 'def_roof_1', title: '【ルーフィング】TAJIMA PカラーEX+', url: 'https://www.tajima.jp/' },
-          { id: 'def_roof_2', title: '【耐力面材・石膏ボード】吉野石膏（タイガーEXハイパー等）', url: 'https://yoshino-gypsum.com/' }
-        ],
-        insulation: [
-          { id: 'def_ins_1', title: '【基礎・床断熱】カネライトフォームスーパー（E-Ⅲ）', url: 'https://www.kaneka.co.jp/kanelite/' },
-          { id: 'def_ins_2', title: '【吹付断熱】ジャパン断熱', url: 'https://www.japan-dannetsu.co.jp/' },
-          { id: 'def_ins_3', title: '【制震ダンパー】IB ミューダムRH', url: 'https://www.ib-d.co.jp/' },
-          { id: 'def_ins_4', title: '【換気システム】換気部材・給排気', url: 'https://sumai.panasonic.jp/air/' }
-        ],
-        sash: [
-          { id: 'def_sash_1', title: '【サッシ・窓】LIXIL / YKK AP', url: 'https://www.lixil.co.jp/lineup/window/' },
-          { id: 'def_sash_2', title: '【玄関ドア】LIXIL ジエスタ2', url: 'https://www.lixil.co.jp/lineup/entrance_door/' }
-        ],
-        fixtures: [
-          { id: 'def_fix_1', title: '【室内建具・階段】Panasonic ベリティス', url: 'https://sumai.panasonic.jp/interior/veritis/' },
-          { id: 'def_fix_2', title: '【室内物干し】ZENIYA HOSUBA（ZH18MT）', url: 'https://www.zeniya.co.jp/' }
-        ],
-        interior: [
-          { id: 'def_int_1', title: '【石膏ボード】吉野石膏 ハイクリーンスカットボード', url: 'https://yoshino-gypsum.com/' },
-          { id: 'def_int_2', title: '【壁紙・クロス】サンゲツ', url: 'https://www.sangetsu.co.jp/product/' },
-          { id: 'def_int_3', title: '【床材】Panasonic ベリティスフロアー', url: 'https://sumai.panasonic.jp/interior/flooring/' }
-        ],
-        kitchen: [
-          { id: 'def_kit_1', title: '【キッチン】クリナップ / LIXIL / タカラスタンダード', url: 'https://cleanup.jp/kitchen/' }
-        ],
-        bath: [
-          { id: 'def_bath_1', title: '【ユニットバス】TOTO / LIXIL / Panasonic', url: 'https://jp.toto.com/products/bath/' }
-        ],
-        toilet: [
-          { id: 'def_toi_1', title: '【洗面（サブ）】Panasonic Mライン', url: 'https://sumai.panasonic.jp/dressing/mline/' },
-          { id: 'def_toi_2', title: '【トイレ】TOTO / LIXIL', url: 'https://jp.toto.com/products/toilet/' }
-        ],
-        electric: [
-          { id: 'def_ele_1', title: '【照明一式】Panasonic 住宅照明', url: 'https://www2.panasonic.biz/jp/lighting/' },
-          { id: 'def_ele_2', title: '【換気フード】外部換気フード・パイプファン', url: 'https://sumai.panasonic.jp/air/' }
-        ],
-        solar: [
-          { id: 'def_sol_1', title: '【太陽光・蓄電池】Panasonic 創蓄連携', url: 'https://sumai.panasonic.jp/solar/' }
-        ]
-      };
-    }
-
-    function getQueryParam(names) {
-      try {
-        const sp = new URLSearchParams(window.location.search);
-        for (const n of names) {
-          const v = (sp.get(n) || '').trim();
-          if (v) return v;
-        }
-      } catch (e) {}
-      return '';
-    }
-
-    let role = ['master', 'staff', 'customer'].includes(getQueryParam(['role'])) ? getQueryParam(['role']) : 'master';
-    let isolatedMode = getQueryParam(['isolated']) === '1';
-    let roomId = getQueryParam(['pj', 'id', 'room']) || 'pj_1';
-    let activeTab = 'projects';
-    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyYmdLRxuiGK-6pAXJ-d51a6lGXnYJ15z4bArJahvrQcz4v6OH9jLFNQpYMEQ2td3c/exec';
-    let gasUrl = getQueryParam(['gas']) || DEFAULT_GAS_URL;
-    let gasSaveTimer = null;
-
-    function loadGasUrl() {
-      if (gasUrl) return gasUrl;
-      try {
-        gasUrl = localStorage.getItem('SB_GAS_URL') || DEFAULT_GAS_URL;
-      } catch (e) {}
-      try {
-        if (!gasUrl && typeof window.name === 'string' && window.name.includes('SB_GAS_URL:')) {
-          const m = window.name.match(/SB_GAS_URL:([^\n]+)/);
-          if (m && m[1]) gasUrl = m[1].trim();
-        }
-      } catch (e) {}
-      return gasUrl;
-    }
-
-    function setSyncBadge(text, ok = true) {
-      const badge = document.getElementById('sync-badge');
-      if (badge) {
-        badge.textContent = text;
-        badge.className = ok
-          ? 'ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
-          : 'ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30';
-      }
-      const meta = document.getElementById('sync-meta');
-      if (meta) meta.textContent = gasUrl ? `GAS接続中: ${gasUrl.slice(0, 36)}...` : 'ローカル／共有メモリ同期';
-    }
-
-    async function loadFromGas(showToast = false) {
-      const url = loadGasUrl();
-      if (!url) {
-        setSyncBadge('ローカル保存', false);
-        return;
-      }
-      try {
-        setSyncBadge('読込中...', false);
-        const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(`${url}${sep}action=load&t=${Date.now()}`, { method: 'GET' });
-        const data = await res.json();
-        if (data && data.ok && data.payload && Array.isArray(data.payload.projects) && data.payload.projects.length) {
-          db = data.payload;
-          if (!db.projects.some(p => p.id === roomId)) {
-            db.projects.unshift(createProjectObj(roomId, `物件 ${roomId}`, '', ''));
-          }
-          db.projects.forEach((p) => {
-            if (!p.productLinks || typeof p.productLinks !== 'object') p.productLinks = defaultProductLinks();
-          });
-          saveLocal(false, true);
-          renderAll();
-          setSyncBadge('クラウド同期済', true);
-          if (showToast) toast('Driveから最新データを読み込みました');
-        } else {
-          setSyncBadge('クラウド空（保存待機）', false);
-        }
-      } catch (err) {
-        setSyncBadge('読込エラー', false);
-        if (showToast) toast('GAS読込に失敗しました');
-      }
-    }
-
-    async function saveToGas(showToast = false) {
-      const url = loadGasUrl();
-      if (!url) return;
-      try {
-        setSyncBadge('保存中...', false);
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'saveState', payload: db })
-        });
-        const data = await res.json();
-        if (data && data.ok) {
-          setSyncBadge('クラウド保存済', true);
-          if (showToast) toast('Google Driveへ保存しました');
-        } else {
-          setSyncBadge('保存エラー', false);
-          if (showToast) toast('Drive保存エラー');
-        }
-      } catch (err) {
-        setSyncBadge('保存エラー', false);
-        if (showToast) toast('GAS通信エラー');
-      }
-    }
-
-    function applyGasUrl() {
-      const inp = document.getElementById('gas-url-input');
-      const val = (inp && inp.value || '').trim();
-      gasUrl = val;
-      try {
-        localStorage.setItem('SB_GAS_URL', val);
-      } catch (e) {}
-      if (!val) {
-        setSyncBadge('ローカル保存', false);
-        toast('GAS接続を解除しました');
-        return;
-      }
-      loadFromGas(true);
-    }
-
-    function todayStr() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
 
     function esc(v) {
       return String(v == null ? '' : v)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-
+    function yen(n) { return '¥' + Number(n || 0).toLocaleString(); }
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
     function toast(msg) {
       const el = document.getElementById('toast');
       if (!el) return;
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.add('hidden'), 2000);
+      toast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function defaultExteriorSpec() {
+      return [
+        { group: '屋根', item: '小屋裏換気', spec: '野地裏換気', color: '', note: '60mm' },
+        { group: '軒天', item: 'ニチハ', spec: '12mm パルプ繊維入り', color: 'ティンバーベージュ', note: '' },
+        { group: '軒先換気見切り', item: '軒先換気見切り', spec: '軒ゼロ換気見切り', color: 'ブラック', note: '下屋部分' },
+        { group: '雨樋', item: '竪樋', spec: 'Panasonic サーフェスケア', color: 'ブラック', note: 'FS2' },
+        { group: '雨樋', item: '軒樋', spec: 'Panasonic サーフェスケア', color: 'ブラック', note: '' },
+        { group: '外壁', item: 'メイン(ニチハ)', spec: 'エコルセ', color: 'MGグレー', note: '16mm' },
+        { group: '外壁', item: 'アクセント(ニチハ)', spec: 'ルボン', color: 'MGネロ', note: '16mm' },
+        { group: '外壁', item: '水切り', spec: '40mmアルミ鋼板', color: 'ブラック', note: '' },
+        { group: '開口部', item: 'APW330', spec: 'オール樹脂サッシ', color: 'ガラス：ブルー', note: '' },
+        { group: '玄関ドア', item: 'ヴェナートD30', spec: 'N08（キャラメルチーク）', color: '片開き', note: 'ピタットキー' },
+        { group: '断熱', item: '壁', spec: '発泡ウレタン', color: '75mm', note: 'ジャパン断熱' },
+        { group: '断熱', item: '屋根', spec: '発泡ウレタン', color: '180mm', note: 'ジャパン断熱' },
+        { group: '断熱', item: '基礎断熱(土間)', spec: 'カネライトフォームE-Ⅱ', color: '50mm', note: 'カネライト' },
+        { group: '断熱', item: '基礎断熱(立ち上がり)', spec: 'カネライトフォームE-Ⅲ', color: '90mm', note: 'カネライト' },
+        { group: '換気フード', item: 'キッチン', spec: 'スクエアフード', color: 'ブラック', note: 'ベンテック' },
+        { group: '換気フード', item: 'トイレ1', spec: 'スクエアフード', color: 'ブラック', note: 'ベンテック' },
+        { group: '換気フード', item: 'トイレ2', spec: 'スクエアフード', color: 'ブラック', note: 'ベンテック' },
+        { group: '換気フード', item: '換気システム(給気)', spec: 'スクエアフード', color: 'ブラック', note: 'ベンテック' },
+        { group: '換気フード', item: '換気システム(排気)', spec: 'スクエアフード', color: 'ブラック', note: 'ベンテック' },
+        { group: '換気フード', item: '浴室', spec: 'スクエアフード', color: 'ブラック', note: 'ベンテック' }
+      ];
+    }
+
+    function defaultStructureSpec() {
+      return [
+        { item: '基礎', spec: 'ベタ基礎', note: '' },
+        { item: '土台', spec: '赤松集成', note: '' },
+        { item: '通し柱', spec: '赤松集成', note: '' },
+        { item: '管柱', spec: '赤松集成', note: '' },
+        { item: '耐力壁', spec: '吉野石膏 タイガーEXハイパー', note: '' },
+        { item: '胴差', spec: '赤松集成', note: '' },
+        { item: '梁', spec: '赤松集成', note: '' },
+        { item: '床下地', spec: '針葉樹合板24mm', note: '' },
+        { item: '屋根下地', spec: '針葉樹合板12mm', note: '' },
+        { item: '制震ダンパー', spec: 'ミューダム', note: '' }
+      ];
+    }
+
+    function defaultInternalMiscSpec() {
+      return [
+        { floor: '1', room: '洗面室', spec: 'Panasonic 熱交換気システム', color: '', note: '別紙詳細' },
+        { floor: '1', room: 'ランドリールーム', spec: '床下点検口600', color: '収納庫付き', note: '城東テクノ SPF-R' },
+        { floor: '1', room: 'ランドリールーム', spec: 'ランドリーパイプ HOSUBA', color: 'ブラック', note: '1800mm' },
+        { floor: '1', room: 'リビング', spec: '床ガラリ 600', color: 'ナチュラル', note: '' },
+        { floor: '1', room: '洗面室', spec: '床ガラリ 600', color: 'グレー', note: '' },
+        { floor: '2', room: '階段笠木', spec: '該当なし', color: '', note: '' },
+        { floor: '2', room: '天井点検口', spec: '450角', color: 'ホワイト', note: '' },
+        { floor: '1', room: '玄関ポーチ', spec: 'リクシル ヴェスパ', color: '300×600', note: 'VSP-SA3' },
+        { floor: '1', room: 'タイルデッキ', spec: 'リクシル ヴェスパ', color: '300×600', note: 'VSP-SA4' }
+      ];
+    }
+
+    function defaultFinishTable() {
+      return [
+        { floor: '1', no: 1, room: 'リビング', floorMat: 'EIDAI', floorColor: '銘樹モクトーンC ベールメープル', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '1', no: 2, room: 'キッチン', floorMat: 'EIDAI', floorColor: '銘樹モクトーンC ベールメープル', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '1', no: 3, room: 'ホール', floorMat: 'EIDAI', floorColor: '銘樹モクトーンC ベールメープル', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '1', no: 4, room: '玄関', floorMat: 'リクシル', floorColor: 'VSP-SA3', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '1', no: 5, room: 'シューズクローゼット', floorMat: 'リクシル', floorColor: 'VSP-SA3', wallMat: 'サンゲツ', wallColor: 'RE55554', ceilMat: 'サンゲツ', ceilColor: 'RE55554', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '1', no: 6, room: 'ランドリールーム', floorMat: 'ikuta', floorColor: 'グランモルタル', wallMat: 'サンゲツ', wallColor: 'RE55554', ceilMat: 'サンゲツ', ceilColor: 'RE55554', baseboard: 'スマート巾木', baseboardColor: 'パールグレー' },
+        { floor: '1', no: 7, room: 'クローゼット', floorMat: 'ikuta', floorColor: 'グランモルタル', wallMat: 'サンゲツ', wallColor: 'RE55554', ceilMat: 'サンゲツ', ceilColor: 'RE55554', baseboard: 'スマート巾木', baseboardColor: 'パールグレー' },
+        { floor: '1', no: 8, room: '洗面室', floorMat: 'ikuta', floorColor: 'グランモルタル', wallMat: 'サンゲツ', wallColor: 'RE55454', ceilMat: 'サンゲツ', ceilColor: 'RE55454', baseboard: 'スマート巾木', baseboardColor: 'パールグレー' },
+        { floor: '1', no: 9, room: 'トイレ1', floorMat: 'ikuta', floorColor: 'グランモルタル', wallMat: 'サンゲツ', wallColor: 'RE55612', ceilMat: 'サンゲツ', ceilColor: 'RE55582', baseboard: 'スマート巾木', baseboardColor: 'パールグレー' },
+        { floor: '1', no: 10, room: '物入1', floorMat: 'EIDAI', floorColor: '銘樹モクトーンC ベールメープル', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 11, room: '洋室1', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 12, room: '洋室2', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55581', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 13, room: '洋室3', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55581', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 14, room: '洋室4', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 15, room: 'クローゼット2', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 16, room: '物入1', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: '収納用ボード', wallColor: 'クロス柄', ceilMat: '収納用ボード', ceilColor: 'クロス柄', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 17, room: '物入2', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: '収納用ボード', wallColor: 'クロス柄', ceilMat: '収納用ボード', ceilColor: 'クロス柄', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 18, room: '物入3', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: '収納用ボード', wallColor: 'クロス柄', ceilMat: '収納用ボード', ceilColor: 'クロス柄', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 19, room: '物入4', floorMat: 'ikuta', floorColor: 'ホワイトアッシュ', wallMat: '収納用ボード', wallColor: 'クロス柄', ceilMat: '収納用ボード', ceilColor: 'クロス柄', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 20, room: '廊下', floorMat: 'ikuta', floorColor: 'メープル', wallMat: 'サンゲツ', wallColor: 'RE55531', ceilMat: 'サンゲツ', ceilColor: 'RE55531', baseboard: 'スマート巾木', baseboardColor: 'しっくいホワイト' },
+        { floor: '2', no: 21, room: 'トイレ2', floorMat: 'ikuta', floorColor: 'グランモルタル', wallMat: 'サンゲツ', wallColor: 'RE55613', ceilMat: 'サンゲツ', ceilColor: 'RE55612', baseboard: 'スマート巾木', baseboardColor: 'パールグレー' }
+      ];
     }
 
     function defaultSash() {
       return [
-        { id: 's1', room: 'ランドリールーム', code: 'AW1', model: '11903', size: 'H370W1235', kind: '滑り出し', cost: 24000, note: '' },
-        { id: 's2', room: 'トイレ', code: 'AW2', model: '03609', size: 'H970W405', kind: '縦滑り出し', cost: 18500, note: '' },
-        { id: 's3', room: 'リビング', code: 'AW4', model: '25122', size: 'H2230W2550', kind: 'テラス戸', cost: 142000, note: '電動シャッター' }
+        { room: 'ランドリールーム', code: 'AW1', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '11903', size: 'H370W1235', frame: 'H', inner: 'H', outer: 'B', kind: '滑り出し' },
+        { room: 'トイレ', code: 'AW2', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '03609', size: 'H970W405', frame: 'H', inner: 'H', outer: 'B', kind: '縦滑り出し' },
+        { room: '玄関', code: 'AW3', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '119023', size: 'H300W1235', frame: 'H', inner: 'H', outer: 'B', kind: 'fix' },
+        { room: 'リビング', code: 'AW4', note: '電動シャッター', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '25122', size: 'H2230W2550', frame: 'H', inner: 'H', outer: 'B', kind: 'テラス戸' },
+        { room: 'キッチン', code: 'AW5', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '02613', size: 'H1370W300', frame: 'H', inner: 'H', outer: 'B', kind: '縦滑り出し' },
+        { room: 'キッチン', code: 'AW6', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '02613', size: 'H1370W300', frame: 'H', inner: 'H', outer: 'B', kind: '縦滑り出し' },
+        { room: 'キッチン', code: 'AW7', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '16503', size: 'H370W1690', frame: 'H', inner: 'H', outer: 'B', kind: '滑り出し' },
+        { room: 'トイレ2', code: 'AW8', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '03609', size: 'H970W405', frame: 'H', inner: 'H', outer: 'B', kind: '縦滑り出し' },
+        { room: '洋室4', code: 'AW9', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '16005', size: 'H570W1640', frame: 'H', inner: 'H', outer: 'B', kind: '滑り出し' },
+        { room: '洋室3', code: 'AW10', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '16505', size: 'H570W1690', frame: 'H', inner: 'H', outer: 'B', kind: '滑り出し' },
+        { room: '洋室3', code: 'AW11', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '16009', size: 'H970W1640', frame: 'H', inner: 'H', outer: 'B', kind: '引き違い' },
+        { room: '洋室2', code: 'AW12', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '16009', size: 'H970W1640', frame: 'H', inner: 'H', outer: 'B', kind: '引き違い' },
+        { room: '洋室1', code: 'AW13', note: '', glass: 'Low-E複層 断熱', gas: '15mm アルゴンガス', call: '16009', size: 'H970W1640', frame: 'H', inner: 'H', outer: 'B', kind: '引き違い' },
+        { room: '玄関', code: 'AD1', note: '', glass: '片開きドア', gas: 'C10N', call: 'W922', size: '', frame: '', inner: '', outer: '', kind: '' }
+      ];
+    }
+
+    function defaultPurchaseOrders() {
+      return [
+        { id: 'po_ac', title: 'エアコン・エコキュート', date: '8月26日', rows: [
+          { maker: 'Panasonic', item: '在庫モデル 6畳用', code: 'XCS225DFLW/S', qty: 1, price: 39000 },
+          { maker: 'Panasonic', item: 'エオリア EL 24畳用（ホワイト）', code: 'XCS715DEL2H', qty: 1, price: 204000 },
+          { maker: 'AQUA', item: 'AQUA 6畳用 JSシリーズ', code: '', qty: 2, price: 0 },
+          { maker: 'Panasonic', item: 'エコキュート フルオート ZEH用', code: 'XHE-N37NQS', qty: 1, price: 0 }
+        ]},
+        { id: 'po_kane', title: 'カネライト', date: '8/26', rows: [
+          { maker: 'カネカ', item: 'カネライトフォームスーパー E-Ⅲ', code: '910×1820×50', qty: 19, price: 6000 },
+          { maker: 'カネカ', item: 'カネライトフォームスーパー E-Ⅲ', code: '360×1820×90', qty: 38, price: 3400 }
+        ]},
+        { id: 'po_nichiha', title: 'ニチハ（外壁関係）', date: '8/26', rows: [
+          { maker: 'ニチハ', item: 'エコルセ バグーMGグレー', code: 'EQS624', qty: 75, price: 0 },
+          { maker: 'ニチハ', item: 'ルボン レセピMGネロ', code: 'EQS437', qty: 238, price: 2280 },
+          { maker: 'ニチハ軒天', item: '木目調 10尺 ティンバーベージュ', code: 'YL141P', qty: 8, price: 0 },
+          { maker: 'ニチハ', item: '出隅コーナー バグーMGグレー', code: 'RCEQS624', qty: 53, price: 1464 },
+          { maker: 'ニチハ', item: '出隅コーナー レセピMGネロ', code: 'RCEQS437', qty: 33, price: 1464 },
+          { maker: 'ニチハ', item: '張り金具工法用スターターA 横', code: 'FA150A', qty: 15, price: 936 },
+          { maker: 'ニチハ', item: 'モエン用釘', code: 'JKW840S', qty: 10, price: 348 },
+          { maker: 'ニチハ', item: '横張り用留付金具EX', code: 'JES565', qty: 24, price: 1352 },
+          { maker: 'ニチハ', item: '横張り用留付金具EX', code: 'JE552C', qty: 8, price: 1456 },
+          { maker: 'ニチハ', item: '配送費用', code: '', qty: 1, price: 15000 }
+        ]},
+        { id: 'po_floor', title: 'フローリング', date: '8/26', rows: [
+          { maker: 'EIDAI', item: '銘樹モクトーンC ベールメープル', code: 'MANV-MAP', qty: 15, price: 11000 },
+          { maker: 'EIDAI', item: '銘樹モクトーンC 後付け框1950', code: 'LK-D-MAP-TS', qty: 6, price: 0 },
+          { maker: 'ikuta', item: 'クルードフローリング グランモルタル', code: 'CRF-06', qty: 7, price: 10500 },
+          { maker: 'ikuta', item: 'AWプリオス ホワイトアッシュ', code: 'AWP-204', qty: 12, price: 9700 },
+          { maker: 'ikuta', item: 'AWプリオス メープル', code: 'AWP-201', qty: 12, price: 9700 }
+        ]},
+        { id: 'po_roof', title: '屋根材', date: '8月26日', rows: [
+          { maker: 'カネキカ', item: '立平ロック32型 5100mm', code: '', qty: 7, price: 6222 },
+          { maker: 'カネキカ', item: '立平ロック32型 9150mm', code: '', qty: 16, price: 11163 },
+          { maker: 'カネキカ', item: '立平ロック32型 4580mm', code: '', qty: 5, price: 5587 },
+          { maker: 'カネキカ', item: '捨て唐草 下がり30', code: '', qty: 7, price: 1550 },
+          { maker: 'カネキカ', item: '軒先キャップ 内入れタイプ', code: '', qty: 28, price: 185 },
+          { maker: 'カネキカ', item: '屋根材軒先切かけ 片側', code: '', qty: 28, price: 70 },
+          { maker: 'カネキカ', item: '運賃', code: '', qty: 1, price: 86000 }
+        ]},
+        { id: 'po_vent', title: '換気システム', date: '8/26', rows: [
+          { maker: 'Panasonic', item: 'パイプファン（人感/フィルター/電気シャッタ）', code: 'FY-08PFR9D', qty: 2, price: 0 },
+          { maker: 'Panasonic', item: '熱交換気ユニット（AiSEG連携/カセット形）', code: 'FY-14VBD3N-W', qty: 1, price: 0 },
+          { maker: 'Panasonic', item: '給気グリル φ50/天井専用/ホワイト', code: 'FY-GPP024-W', qty: 6, price: 0 },
+          { maker: 'Panasonic', item: '断熱チューブ φ50×22m', code: 'FY-KXH222', qty: 1, price: 0 },
+          { maker: 'Panasonic', item: '断熱チューブ φ50×30m', code: 'FY-KXH230', qty: 1, price: 0 },
+          { maker: 'Panasonic', item: '断熱チューブ φ100×5m', code: 'FY-KXH405', qty: 1, price: 0 },
+          { maker: 'Panasonic', item: '断熱チューブ φ100×6m', code: 'FY-KXH406', qty: 1, price: 0 },
+          { maker: 'Panasonic', item: '継手 φ100/樹脂', code: 'FY-PIT04', qty: 3, price: 0 },
+          { maker: 'Panasonic', item: '継手 φ50用', code: 'FY-PMP02', qty: 1, price: 0 },
+          { maker: 'Panasonic', item: 'ソフトテープ 幅50mm×10m', code: 'FY-RHS01', qty: 1, price: 0 },
+          { maker: 'Panasonic', item: 'スイッチ（入切）', code: 'FY-SV05W', qty: 2, price: 0 },
+          { maker: 'ベンテック', item: '深形フード アルミ/ブラック', code: 'VB-DG100AA3-K', qty: 4, price: 0 }
+        ]},
+        { id: 'po_yoshino', title: '吉野石膏', date: '6月4日', rows: [
+          { maker: '吉野石膏', item: '耐力面材 タイガーEXハイパー', code: '9.5×910×3030', qty: 83, price: 1800 },
+          { maker: '吉野石膏', item: '壁ボード ハイクリーンスカットボード（2階分）', code: '12.5×910×2420', qty: 69, price: 1750 },
+          { maker: '吉野石膏', item: '壁ボード ハイクリーンスカットボード', code: '12.5×910×2420', qty: 89, price: 1750 },
+          { maker: '吉野石膏', item: '化粧ボード ハイクリーンスカットボード', code: '12.5×910×2420', qty: 16, price: 1750 },
+          { maker: '吉野石膏', item: '化粧ボード ハイクリーンスカットボード', code: '12.5×910×1820', qty: 4, price: 1320 },
+          { maker: '吉野石膏', item: '天井ボード ハイクリーンボード', code: '12.5×910×1820', qty: 77, price: 670 }
+        ]},
+        { id: 'po_joto', title: '城東テクノ', date: '9月24日', rows: [
+          { maker: '城東テクノ', item: '鋼板製水切り ブラック', code: 'WSF-40BK', qty: 16, price: 755 },
+          { maker: '城東テクノ', item: '鋼板製水切り 出隅', code: 'WSF-40MSD-BK', qty: 7, price: 593 },
+          { maker: '城東テクノ', item: '鋼板製水切り 入隅', code: 'WSF-40SI-BK', qty: 3, price: 593 },
+          { maker: '城東テクノ', item: '中間ジョイナー', code: 'WSF-40JC-BK', qty: 8, price: 220 },
+          { maker: '城東テクノ', item: '軒ゼロ換気見切り', code: 'FV-E055-L18', qty: 2, price: 4600 },
+          { maker: '城東テクノ', item: '軒先換気見切り', code: 'FV-N12W50F-L27BK', qty: 14, price: 1530 },
+          { maker: '城東テクノ', item: '軒先換気見切りジョイントキャップ', code: 'FV-N12W50FJCBK', qty: 1, price: 593 },
+          { maker: '城東テクノ', item: 'オーバーハング', code: 'HF-A4055BK', qty: 1, price: 1770 },
+          { maker: '城東テクノ', item: 'オーバーハングエンドキャップ', code: 'HF-A4055ECBK', qty: 2, price: 890 },
+          { maker: '城東テクノ', item: '高気密床下点検口（ライトグレー）', code: 'SPF-R6060F12LG', qty: 1, price: 9120 },
+          { maker: '城東テクノ', item: '600×600用（深型タイプ）収納庫', code: 'SPF-60S3', qty: 1, price: 2385 },
+          { maker: '城東テクノ', item: '目地ハット', code: 'MJF-810', qty: 30, price: 190 },
+          { maker: '城東テクノ', item: '片目地', code: 'MJF-810C', qty: 30, price: 165 },
+          { maker: '城東テクノ', item: 'スペーサー', code: 'JL-0540', qty: 5, price: 172 },
+          { maker: '城東テクノ', item: '配管用補助部材', code: 'WPA-PH40', qty: 10, price: 107 },
+          { maker: '城東テクノ', item: '防水役物配管用 40', code: 'WPA-P40', qty: 10, price: 168 },
+          { maker: '城東テクノ', item: '防水役物配管用 100', code: 'WPA-P100', qty: 5, price: 259 },
+          { maker: '城東テクノ', item: '防水役物配管用 150', code: 'WPA-P150', qty: 2, price: 320 },
+          { maker: '城東テクノ', item: '防水役物配管用 200', code: 'WPA-P200', qty: 2, price: 824 },
+          { maker: '城東テクノ', item: '床ガラリ ライトグレー', code: 'YV-7560LG', qty: 1, price: 3300 },
+          { maker: '城東テクノ', item: '床ガラリ ナチュラル', code: 'YV-7560NL', qty: 3, price: 3300 }
+        ]},
+        { id: 'po_nankai', title: '南海プライウッド', date: '8月27日', rows: [
+          { maker: '南海プライウッド', item: '中棚セット 1980', code: 'FTC6371LW-N', qty: 4, price: 7984 },
+          { maker: '南海プライウッド', item: '棚板 20*1810*450 アッシュ', code: '020-156-AJ', qty: 3, price: 4598 },
+          { maker: '南海プライウッド', item: '重量用L字ブラケット390（ブラック）', code: 'JB-D4-B', qty: 5, price: 7296 },
+          { maker: '南海プライウッド', item: 'アングル棚受420（ブラック）', code: 'AT-420B-2', qty: 4, price: 5358 },
+          { maker: '南海プライウッド', item: 'ジョイント金具（20mm用）', code: 'NE20J-D4', qty: 3, price: 1965 },
+          { maker: '南海プライウッド', item: 'アームハング棚柱SS（ホワイト）H1800', code: 'SS-H18W-2', qty: 3, price: 4636 },
+          { maker: '南海プライウッド', item: 'アームハング棚柱SS（ブラック）H1800', code: 'SS-H18B-2', qty: 3, price: 4636 },
+          { maker: '南海プライウッド', item: 'シンプル ステンレス 棚柱', code: 'TBSS-S-A', qty: 1, price: 4902 },
+          { maker: '南海プライウッド', item: '樹脂棚板用 300（ブラック）', code: 'SS-JD30B', qty: 12, price: 1748 },
+          { maker: '南海プライウッド', item: '樹脂棚板800（8枚）ダークグレー', code: 'SS-JD3W8DG-8', qty: 1, price: 12312 },
+          { maker: '南海プライウッド', item: '樹脂棚板800（2枚）ダークグレー', code: 'SS-JD3W8DG-2', qty: 2, price: 3420 },
+          { maker: '南海プライウッド', item: '棚板 20*1810*450 シェルホワイト', code: '020-156-LW', qty: 8, price: 4598 },
+          { maker: '南海プライウッド', item: '棚板 20*2700*450 アッシュ', code: '020-159-AJ', qty: 1, price: 8235 },
+          { maker: '南海プライウッド', item: 'パイプ（V型）1900', code: '', qty: 1, price: 0 }
+        ]}
+      ];
+    }
+
+    function defaultSchedule() {
+      return [
+        { date: '11/17', item: 'プレカット(土台)' }, { date: '11/17', item: 'カネライト AM:必着' },
+        { date: '11/18', item: 'プレカット(上棟便)' }, { date: '11/19', item: 'ルーフィング' },
+        { date: '11/19', item: '吉野石膏 ①便 レッカー吊り AM/必着' }, { date: '11/20', item: '換気システム' },
+        { date: '11/20', item: 'アイディールブレーン ミューダム' }, { date: '11/23', item: '城東テクノ' },
+        { date: '11/23', item: 'ニチハ' }, { date: '11/24', item: '屋根材搬入' },
+        { date: '11/25', item: 'ジャパン断熱' }, { date: '11/26', item: '天井ボード' },
+        { date: '11/27', item: 'フローリング' }, { date: '11/27', item: 'Panasonic(サッシ枠 アングル加工ジャストカット)' },
+        { date: '11/30', item: '壁ボード(吉野石膏②)屋内搬入' }, { date: '11/30', item: 'Panasonic(階段)' },
+        { date: '12/2', item: 'ユニットバス' }, { date: '12/2', item: 'Panasonic(巾木)(建具枠)、南海プライウッド' },
+        { date: '12/2', item: 'HOSUBA' }, { date: '12/4', item: 'システムキッチン' },
+        { date: '12/14', item: 'タイル' }, { date: '12/21', item: 'トイレ関係' },
+        { date: '12/21', item: '洗面台' }, { date: '12/21', item: '照明一式' },
+        { date: '1/9', item: 'エアコン' }, { date: '1/9', item: 'エコキュート' }
+      ];
+    }
+
+    function defaultProductList() {
+      return [
+        // フローリング - ikuta AWプリオス
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス メープル', code: 'AWP-201', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス オーク', code: 'AWP-202', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス ブラックチェリー', code: 'AWP-203', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス ホワイトアッシュ', code: 'AWP-204', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス ウォールナット', code: 'AWP-205', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス グレージュアッシュ', code: 'AWP-206', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス ブラウンアッシュ', code: 'AWP-207', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス スモークアッシュ', code: 'AWP-208', listPrice: 35000, netPrice: 9700 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'AWプリオス ブラックアッシュ', code: 'AWP-209', listPrice: 35000, netPrice: 9700 },
+        // フローリング - ikuta プリオスJapan
+        { cat: 'フローリング', maker: 'ikuta', name: 'プリオスJapan ブリーチオーク', code: 'PJ-1031', listPrice: 30000, netPrice: 9500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'プリオスJapan サンドオーク', code: 'PJ-1032', listPrice: 30000, netPrice: 9500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'プリオスJapan カフェオーク', code: 'PJ-1033', listPrice: 30000, netPrice: 9500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'プリオスJapan ショコラオーク', code: 'PJ-1034', listPrice: 30000, netPrice: 9500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'プリオスJapan ビターオーク', code: 'PJ-1035', listPrice: 30000, netPrice: 9500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'プリオスJapan ナチュラルオーク', code: 'PJ-1036', listPrice: 30000, netPrice: 9500 },
+        // フローリング - ikuta クルードフローリング & 框
+        { cat: 'フローリング', maker: 'ikuta', name: 'クルードフローリング ピエトラホワイト', code: 'CRF-01', listPrice: 35000, netPrice: 10500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'クルードフローリング ピエトラグレー', code: 'CRF-02', listPrice: 35000, netPrice: 10500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'クルードフローリング ピエトラブラック', code: 'CRF-03', listPrice: 35000, netPrice: 10500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'クルードフローリング テラゾーホワイト', code: 'CRF-04', listPrice: 35000, netPrice: 10500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'クルードフローリング テラゾーグレー', code: 'CRF-05', listPrice: 35000, netPrice: 10500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'クルードフローリング グランモルタル', code: 'CRF-06', listPrice: 35000, netPrice: 10500 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'リフォーム框6尺', code: '', listPrice: 20000, netPrice: 0 },
+        { cat: 'フローリング', maker: 'ikuta', name: 'リフォーム框9尺', code: '', listPrice: 0, netPrice: 0 },
+        // フローリング - EIDAI 銘樹モクトーンC & コンカーボ
+        { cat: 'フローリング', maker: 'EIDAI', name: '銘樹モクトーンC アカシアグレー', code: 'MANV-AGY', listPrice: 41000, netPrice: 11000 },
+        { cat: 'フローリング', maker: 'EIDAI', name: '銘樹モクトーンC ベールメープル', code: 'MANV-MAP', listPrice: 41000, netPrice: 11000 },
+        { cat: 'フローリング', maker: 'EIDAI', name: '銘樹モクトーンC アカシアグレーグレージュ', code: '', listPrice: 41000, netPrice: 11000 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ ベージュマーブル', code: 'CBWD-BGM/XF', listPrice: 20600, netPrice: 8500 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ グレイッシュサガン', code: 'CBWD-GSA/XF', listPrice: 20600, netPrice: 8500 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ シャドウストレート', code: 'CBWD-SHL/XF', listPrice: 20600, netPrice: 8500 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ ダークメタル', code: 'CBWD-DMT/XF', listPrice: 20600, netPrice: 8500 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ ライトモルタル', code: 'CBWD-MOL/XF', listPrice: 20600, netPrice: 8500 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ モルタル', code: 'CBWD-MON/XF', listPrice: 20600, netPrice: 8500 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ 後付け框1950ライトモルタル', code: 'LK-U-MOL-SS', listPrice: 24500, netPrice: 0 },
+        { cat: 'フローリング', maker: 'EIDAI', name: 'コンカーボ 後付け框2950ライトモルタル', code: 'LK-U-MOL-SK', listPrice: 36500, netPrice: 0 },
+        // ニチハ サイディング
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'リヴコール リヴホワイト', code: 'EFF2221D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'リヴコール リヴイエロー', code: 'EFF2223D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'リヴコール リヴグレー', code: 'EFF2224D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'リヴコール リブアッシュ', code: 'EFF2222D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ラトワール ラトワールシルク', code: 'EFF0821D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ラトワール ラトワールプラチナ', code: 'EFF0823D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ラトワール ラトワールモノクローム', code: 'EFF0824D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ラトワール ラトワールエスプレッソ', code: 'EFF0822D', listPrice: 6700, netPrice: 2680 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ソレア サンティMGミスト', code: 'EQS801D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ソレア サンティMGデザート', code: 'EQS802D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ソレア サンティMGナチュラル', code: 'EQS803D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ソレア サンティMGクラウド', code: 'EQS804D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'モベルウッド モベルグレージュ', code: 'EQS691D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'モベルウッド モベルブラウン', code: 'EQS693D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'モベルウッド モベルダークグレー', code: 'EQS694D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'モベルウッド モベルベージュ', code: 'EQS692D', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ルボン レセピMGホワイト', code: 'EQS431', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ルボン レセピMGチャコール', code: 'EQS434', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ルボン レセピMGネロ', code: 'EQS437', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'シントア シントアMGホワイト', code: 'EFF191', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'シントア シントアMGオフホワイト', code: 'EFF192', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'シントア シントアMGネイビー', code: 'EFF193', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'シントア シントアMGチャコール', code: 'EFF194', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'セレンシアル エルフィンMGクリアホワイト', code: 'EQS811', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'セレンシアル エルフィンMGホワイト', code: 'EQS812', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'セレンシアル エルフィンMGグレー', code: 'EQS813', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'セレンシアル エルフィンMGチャコール', code: 'EQS817', listPrice: 6200, netPrice: 2280 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'エコルセ リベルMGクリアホワイト', code: 'EQS621', listPrice: 5700, netPrice: 0 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'エコルセ ブリミエMGホワイト', code: 'EQS622', listPrice: 5700, netPrice: 0 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'エコルセ バグーMGアッシュ', code: 'EQS623', listPrice: 5700, netPrice: 0 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'エコルセ バグーMGグレー', code: 'EQS624', listPrice: 5700, netPrice: 0 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ミラベルストーン ミラベルMGクリアホワイトII', code: '', listPrice: 7800, netPrice: 0 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'ミラベルストーン ミラベルMGグレーII', code: 'EFF5724D', listPrice: 7800, netPrice: 3550 },
+        { cat: 'ニチハ サイディング', maker: 'ニチハ', name: 'イルミオ メレグレー', code: 'EFM509', listPrice: 6200, netPrice: 2280 },
+        // ニチハ軒天
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: 'スチップル調12mm シェルホワイト', code: 'YL121', listPrice: 5300, netPrice: 2915 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: 'スチップル調12mm ナチュラルベージュ', code: 'YL122', listPrice: 5300, netPrice: 2915 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: 'スチップル調12mm ナチュラルブラックII', code: 'YL1210', listPrice: 5300, netPrice: 2915 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: 'スチップル調12mm ナチュラルオーカー', code: 'YL127', listPrice: 5300, netPrice: 2915 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: 'スチップル調12mm ナチュラルマルベリー', code: 'YL128', listPrice: 5300, netPrice: 2915 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: '木目調 10尺 ティンバーベージュ', code: 'YL141P', listPrice: 10000, netPrice: 0 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: '木目調 10尺 ティンバーブラウン', code: 'YL142P', listPrice: 10000, netPrice: 0 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: '木目調 10尺 ティンバーチャコール', code: 'YL143P', listPrice: 10000, netPrice: 0 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: '木目調 6尺 ティンバーベージュ', code: 'YL171', listPrice: 6500, netPrice: 0 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: '木目調 6尺 ティンバーブラウン', code: 'YL172', listPrice: 6500, netPrice: 0 },
+        { cat: 'ニチハ軒天', maker: 'ニチハ軒天', name: '木目調 6尺 ティンバーチャコール', code: 'YL173', listPrice: 6500, netPrice: 0 },
+        // タイル - LIXIL ベスパ 600×300
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-MA1', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-MA2', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-MA3', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-MA4', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-MA5', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SA1', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SA2', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SA3', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SL1', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SL2', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SL3', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SL4', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-SL5', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-QT1', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-QT2', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-QT3', listPrice: 7980, netPrice: 4708 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 600×300', code: 'IPF-630 VSP-QT4', listPrice: 7980, netPrice: 4708 },
+        // タイル - LIXIL ベスパ 300×300
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-MA1', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-MA2', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-MA3', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-MA4', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-MA5', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SA1', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SA2', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SA3', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SL1', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SL2', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SL3', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SL4', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-SL5', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-QT1', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-QT2', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-QT3', listPrice: 6500, netPrice: 3835 },
+        { cat: 'タイル', maker: 'LIXIL', name: 'ベスパ 300×300', code: 'IPF-300 VSP-QT4', listPrice: 6500, netPrice: 3835 },
+        // Panasonic 造作部材(巾木)
+        { cat: 'Panasonic', maker: 'Panasonic', name: '造作部材(巾木) スマート巾木 12本入りPY', code: 'QPE11112PY', listPrice: 21340, netPrice: 6509 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '造作部材(巾木) スマート巾木 12本入りBK', code: 'QPE11112BK', listPrice: 21340, netPrice: 6509 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '造作部材(巾木) スマート巾木 12本入りJV', code: 'QPE11112JV', listPrice: 21340, netPrice: 6509 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '造作部材(巾木) スマート巾木 2本入りPY', code: 'QPE11102PY', listPrice: 4070, netPrice: 1241 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '造作部材(巾木) スマート巾木 2本入りBK', code: 'QPE11102BK', listPrice: 4070, netPrice: 1241 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '造作部材(巾木) スマート巾木 2本入りJV', code: 'QPE11102JV', listPrice: 4070, netPrice: 1241 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '幅木 スマート 入隅キャップPY', code: 'QPE111HYPY', listPrice: 5390, netPrice: 1644 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '幅木 スマート 入隅キャップBK', code: 'QPE111HYBK', listPrice: 5390, netPrice: 1644 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '幅木 スマート 入隅キャップJV', code: 'QPE111HYJV', listPrice: 5390, netPrice: 1644 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '幅木 スマート 出隅キャップPY', code: 'QPE111ADYPY', listPrice: 5390, netPrice: 1644 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '幅木 スマート 出隅キャップBK', code: 'QPE111ADYBK', listPrice: 5390, netPrice: 1644 },
+        { cat: 'Panasonic', maker: 'Panasonic', name: '幅木 スマート 出隅キャップJV', code: 'QPE111ADYJV', listPrice: 5390, netPrice: 1644 },
+        // 城東テクノ
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 鋼板製水切り ブラック', code: 'WSF-40BK', listPrice: 1510, netPrice: 755 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 鋼板製水切り ホワイト', code: 'WSF-40WT', listPrice: 1510, netPrice: 755 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 鋼板製水切り アンバーグレー', code: 'WSF-40AG', listPrice: 1510, netPrice: 755 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 鋼板製水切り シックブラウン', code: 'WSF-40CB', listPrice: 1510, netPrice: 755 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 鋼板製水切り シルバー', code: 'WSF-40SV', listPrice: 1510, netPrice: 755 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 鋼板製水切り 出隅', code: 'WSF-40MSD-BK', listPrice: 1210, netPrice: 593 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 鋼板製水切り 入隅', code: 'WSF-40SI-BK', listPrice: 1210, netPrice: 593 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '土台水切り関係 中間ジョイナー', code: 'WSF-40JC-BK', listPrice: 450, netPrice: 220 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '換気見切り 軒先換気見切り', code: 'FV-N12W50F-L27BK', listPrice: 3060, netPrice: 1530 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '換気見切り 軒先換気見切りジョイントキャップ', code: 'FV-N12W50FJCBK', listPrice: 1100, netPrice: 593 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '換気見切り 軒ゼロ換気見切り', code: 'FV-E055-L18', listPrice: 9200, netPrice: 4600 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '付帯部材 オーバーハング', code: 'HF-A4055BK', listPrice: 3390, netPrice: 1770 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '付帯部材 オーバーハングエンドキャップ', code: 'HF-A4055ECBK', listPrice: 1780, netPrice: 890 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '付帯部材 オーバーハングジョイントキャップ', code: 'HF-A4055JCBK', listPrice: 510, netPrice: 290 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '付帯部材 オーバーハング出隅コーナー', code: 'HF-A4055SDBK', listPrice: 1280, netPrice: 663 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '付帯部材 目地ハット', code: 'MJF-810', listPrice: 0, netPrice: 190 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '付帯部材 片目地', code: 'MJF-810C', listPrice: 0, netPrice: 165 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '付帯部材 スペーサー', code: 'JL-0540', listPrice: 0, netPrice: 172 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床下収納 高気密床下点検口(アイボリー)', code: 'SPF-R6060F12IV', listPrice: 29900, netPrice: 7924 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床下収納 高気密床下点検口(ナチュラル)', code: 'SPF-R6060F12NL', listPrice: 29900, netPrice: 7924 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床下収納 高気密床下点検口(ミディアムブラウン)', code: 'SPF-R6060F12MB', listPrice: 29900, netPrice: 7924 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床下収納 高気密床下点検口(ダークブラウン)', code: 'SPF-R6060F12DB', listPrice: 29900, netPrice: 7924 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床下収納 高気密床下点検口(ブラックブラウン)', code: 'SPF-R6060F12BB', listPrice: 29900, netPrice: 7924 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床下収納 高気密床下点検口(ライトグレー)', code: 'SPF-R6060F12LG', listPrice: 29900, netPrice: 7924 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床下収納 600×600用(深型タイプ) 収納庫', code: 'SPF-60S3', listPrice: 7820, netPrice: 2385 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '防水役物 配管用補助部材', code: 'WPA-PH40', listPrice: 350, netPrice: 107 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '防水役物 防水役物配管用40', code: 'WPA-P40', listPrice: 550, netPrice: 168 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '防水役物 防水役物配管用100', code: 'WPA-P100', listPrice: 850, netPrice: 259 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '防水役物 防水役物配管用150', code: 'WPA-P150', listPrice: 1050, netPrice: 320 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '防水役物 防水役物配管用200', code: 'WPA-P200', listPrice: 2700, netPrice: 824 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床ガラリ アイボリー', code: 'YV-7560IV', listPrice: 6480, netPrice: 3300 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床ガラリ ナチュラル', code: 'YV-7560NL', listPrice: 6480, netPrice: 3300 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床ガラリ ミディアムブラウン', code: 'YV-7560MB', listPrice: 6480, netPrice: 3300 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床ガラリ ダークブラウン', code: 'YV-7560DB', listPrice: 6480, netPrice: 3300 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床ガラリ ライトグレー', code: 'YV-7560LG', listPrice: 6480, netPrice: 3300 },
+        { cat: '城東テクノ', maker: '城東テクノ', name: '床ガラリ ブラックブラウン', code: 'YV-7560BB', listPrice: 6480, netPrice: 3300 },
+        // 南海プライウッド
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(シルバー) H600', code: 'SS-H06S-2', listPrice: 5200, netPrice: 1976 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(シルバー) H1200', code: 'SS-H12S-2', listPrice: 8100, netPrice: 3078 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(シルバー) H1800', code: 'SS-H18S-2', listPrice: 12200, netPrice: 4636 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(ホワイト) H600', code: 'SS-H06W-2', listPrice: 5200, netPrice: 1976 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(ホワイト) H1200', code: 'SS-H12W-2', listPrice: 8100, netPrice: 3078 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(ホワイト) H1800', code: 'SS-H18W-2', listPrice: 12200, netPrice: 4636 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(ブラック) H600', code: 'SS-H06B-2', listPrice: 5200, netPrice: 1976 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(ブラック) H1200', code: 'SS-H12B-2', listPrice: 8100, netPrice: 3078 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット アームハング棚柱SS(ブラック) H1800', code: 'SS-H18B-2', listPrice: 12200, netPrice: 4636 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚柱セット シンプル ステンレス 棚柱', code: 'TBSS-S-A', listPrice: 12900, netPrice: 4902 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 木製棚板用 300(シルバー)', code: 'SS-MD30S', listPrice: 4700, netPrice: 1786 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 木製棚板用 450(シルバー)', code: 'SS-MD45S', listPrice: 6200, netPrice: 2356 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 木製棚板用 300(ホワイト)', code: 'SS-MD30W', listPrice: 4700, netPrice: 1786 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 木製棚板用 450(ホワイト)', code: 'SS-MD45W', listPrice: 6200, netPrice: 2356 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 木製棚板用 300(ブラック)', code: 'SS-MD30B', listPrice: 4700, netPrice: 1786 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 木製棚板用 450(ブラック)', code: 'SS-MD45B', listPrice: 6200, netPrice: 2356 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 重量用L字ブラケット390(ホワイト)', code: 'JB-D4-W', listPrice: 19200, netPrice: 7296 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け 重量用L字ブラケット390(ブラック)', code: 'JB-D4-B', listPrice: 19200, netPrice: 7296 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け アングル棚受420(ホワイト)', code: 'AT-420W-2', listPrice: 14100, netPrice: 5358 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け アングル棚受420(ブラック)', code: 'AT-420B-2', listPrice: 14100, netPrice: 5358 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け アングル棚受420(シルバー)', code: 'AT-420S-2', listPrice: 8000, netPrice: 3040 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け ジョイント金具(20mm用)(449mm用)', code: 'NE20J-D4', listPrice: 5170, netPrice: 1965 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け(樹脂用) 樹脂棚板用 300(シルバー)', code: 'SS-JD30S', listPrice: 4600, netPrice: 1748 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け(樹脂用) 樹脂棚板用 300(ホワイト)', code: 'SS-JD30W', listPrice: 4600, netPrice: 1748 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚受け(樹脂用) 樹脂棚板用 300(ブラック)', code: 'SS-JD30B', listPrice: 4600, netPrice: 1748 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板600(2枚) ダークグレー', code: 'SS-JD3W6DG-2', listPrice: 7480, netPrice: 2842 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板600(8枚) ダークグレー', code: 'SS-JD3W6DG-8', listPrice: 25850, netPrice: 9823 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板700(2枚) ダークグレー', code: 'SS-JD3W7DG-2', listPrice: 7900, netPrice: 3002 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板700(8枚) ダークグレー', code: 'SS-JD3W7DG-8', listPrice: 28100, netPrice: 10678 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板800(2枚) ダークグレー', code: 'SS-JD3W8DG-2', listPrice: 9000, netPrice: 3420 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板800(8枚) ダークグレー', code: 'SS-JD3W8DG-8', listPrice: 32400, netPrice: 12312 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板900(2枚) ダークグレー', code: 'SS-JD3W9DG-2', listPrice: 9800, netPrice: 3724 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '樹脂棚板900(8枚) ダークグレー', code: 'SS-JD3W9DG-8', listPrice: 35400, netPrice: 13452 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×1810×450 シェルホワイト', code: '020-156-LW', listPrice: 12100, netPrice: 4598 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×1810×300 シェルホワイト', code: '020-16-LW', listPrice: 8400, netPrice: 3192 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×900×450 シェルホワイト', code: '020-153-LW', listPrice: 7590, netPrice: 2884 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×2410×450 シェルホワイト', code: '020-158-LW', listPrice: 15730, netPrice: 5977 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×2700×450 シェルホワイト', code: '020-159-LW', listPrice: 21670, netPrice: 8235 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 27×1810×450 シェルホワイト', code: '027-156-LW', listPrice: 15950, netPrice: 6061 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 27×2410×450 シェルホワイト', code: '027-158-LW', listPrice: 20570, netPrice: 7817 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 27×2700×450 シェルホワイト', code: '027-159-LW', listPrice: 21780, netPrice: 8276 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×1810×450 アッシュ', code: '020-156-AJ', listPrice: 12100, netPrice: 4598 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×1810×300 アッシュ', code: '020-16-AJ', listPrice: 8400, netPrice: 3192 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×900×450 アッシュ', code: '020-153-AJ', listPrice: 7590, netPrice: 2884 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×2410×450 アッシュ', code: '020-158-AJ', listPrice: 15730, netPrice: 5977 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 20×2700×450 アッシュ', code: '020-159-AJ', listPrice: 21670, netPrice: 8235 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 27×1810×450 アッシュ', code: '027-156-AJ', listPrice: 15950, netPrice: 6061 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 27×2410×450 アッシュ', code: '027-158-AJ', listPrice: 20570, netPrice: 7817 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '棚板 27×2700×450 アッシュ', code: '027-159-AJ', listPrice: 21780, netPrice: 8276 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '中棚セット 900', code: 'FTC3371LW-N', listPrice: 14960, netPrice: 5685 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '中棚セット 1500', code: 'FTC4371LW-N', listPrice: 19360, netPrice: 7357 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '中棚セット 1980', code: 'FTC6371LW-N', listPrice: 21010, netPrice: 7984 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: '中棚セット 2967', code: 'FTC9371LW-N', listPrice: 33300, netPrice: 12654 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: 'パイプセットC 900', code: 'HPC-U32-900', listPrice: 6600, netPrice: 2508 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: 'パイプセットC 1400', code: 'HPC-U32-1400', listPrice: 8800, netPrice: 3344 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: 'パイプセットC 1900', code: 'HPC-U32-1900', listPrice: 9130, netPrice: 3469 },
+        { cat: '南海プライウッド', maker: '南海プライウッド', name: 'パイプセットC 2900', code: 'HPC-U32-2900', listPrice: 14080, netPrice: 5350 }
       ];
     }
 
     function createProjectObj(id, name, client, place) {
       return {
         id,
-        updatedAt: todayStr(),
         meta: { name, client, place },
-        specs: {},
-        links: {},
-        productLinks: defaultProductLinks(),
+        opts: {
+          floorType: 'ikuta', floorTsubo: 0, floorUnitPrice: 7200, floorMemo: '', floorUrl: '',
+          windowFrame: 'panasonic', windowCount: 0, windowUnitPrice: 15000, windowMemo: '', windowUrl: '',
+          antenna: 'smart', antennaPrice: -35000, antennaMemo: '', antennaUrl: '',
+          ecocute: 's37', ecocutePrice: 120000, ecocuteMemo: '', ecocuteUrl: '',
+          roof: 'galva', roofPrice: 0, roofMemo: '', roofUrl: '',
+          toilet1: 'alauno', toilet1Price: 0, toilet1Memo: '', toilet1Url: '', toilet1Pres: '',
+          toilet2: 'zj1', toilet2Price: 0, toilet2Memo: '', toilet2Url: '', toilet2Pres: '',
+          washstand: 'cline', washstandPrice: 0, washstandMemo: '', washstandUrl: '', washstandPres: '',
+          kitchenPrice: 0, kitchenMemo: '', kitchenUrl: '', kitchenPres: '',
+          ubPrice: 0, ubMemo: '', ubUrl: '', ubPres: '',
+          doorPrice: 0, doorMemo: '', doorUrl: '', doorPres: ''
+        },
+        customOptions: [],
+        exteriorSpec: defaultExteriorSpec(),
+        structureSpec: defaultStructureSpec(),
+        internalMiscSpec: defaultInternalMiscSpec(),
+        finishTable: defaultFinishTable(),
+        accents: [
+          { no: '①', maker: 'サンゲツ', code: 'RE55454' },
+          { no: '②', maker: 'サンゲツ', code: 'RE55613' },
+          { no: '③', maker: 'サンゲツ', code: 'RE55582' },
+          { no: '④', maker: 'サンゲツ', code: 'RE55455' },
+          { no: '⑤', maker: 'サンゲツ', code: 'RE55454' }
+        ],
+        storageRows: [
+          { floor: '1', place: '物入1', item: '可動棚4段セット×3列', color: 'シェルホワイト / アームハング(ホワイト)', price: 0 },
+          { floor: '1', place: '階段下', item: '可動棚4段セット', color: 'シェルホワイト / 棚柱(シルバー)', price: 0 },
+          { floor: '1', place: 'シューズクローゼット', item: 'W800×3列（1列4段）', color: 'ダークグレー / ブラック', price: 0 },
+          { floor: '1', place: 'クローゼット', item: 'フリーカットランバー', color: 'アッシュウォールナット / パイプ(シルバー)', price: 0 },
+          { floor: '2', place: '物入1〜4', item: '天棚セット＋パイプ', color: 'シェルホワイト', price: 0 },
+          { floor: '2', place: 'クローゼット', item: 'フリーカットランバー＋パイプ', color: 'アッシュウォールナット / ブラック', price: 0 }
+        ],
+        acRows: [
+          { floor: '1', room: 'リビング', model: 'Panasonic CS-713DE2-H', color: 'ホワイト', price: 0 },
+          { floor: '2', room: '洋室1', model: 'AQUA 6畳用 JSシリーズ', color: 'ホワイト', price: 0 },
+          { floor: '2', room: '洋室2', model: 'Panasonic XCS225DFLWS/', color: 'ホワイト', price: 0 },
+          { floor: '2', room: '洋室4', model: 'AQUA 6畳用 JSシリーズ', color: 'ホワイト', price: 0 }
+        ],
         sash: defaultSash(),
-        comments: [],
-        photos: [],
-        ordersNote: ''
+        sashCatalogUrl: '',
+        sashNote: 'ガラス色：ブルー ／ B：ブラック ／ H：ホワイト',
+        requests: [
+          { date: todayStr(), cat: '内装', text: 'クロスの品番・アクセント位置の最終確認', status: '確認中', memo: '' }
+        ],
+        folders: {
+          drawings: { parentUrl: '', items: [] },
+          schedule_docs: { parentUrl: '', items: [] },
+          meetings_docs: { parentUrl: '', items: [] }
+        },
+        purchaseOrders: defaultPurchaseOrders(),
+        schedule: defaultSchedule(),
+        productList: defaultProductList()
       };
     }
 
+    let role = 'master';
+    let activeTab = 'spec';
+    let activePoId = 'po_ac';
+    let productFilterCat = 'すべて';
+    let productSearch = '';
+    let targetPoId = 'po_floor';
     let db = {
-      activeId: roomId,
-      projects: [
-        createProjectObj(roomId, '山田 太郎 様邸新築工事', '山田 太郎 様邸', '栃木県宇都宮市 / 青木悠')
-      ]
+      activeId: 'pj_1',
+      projects: [createProjectObj('pj_1', '栃木様邸新築工事', '栃木 様', '群馬県邑楽郡邑楽町大字篠塚1686-12 / 青木悠')]
     };
 
-    function loadLocal() {
-      try {
-        if (typeof window.name === 'string' && window.name.startsWith('SB_ROLES:')) {
-          const parsed = JSON.parse(window.name.slice(9));
-          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length) {
-            db = parsed;
-          }
-        }
-      } catch (e) {}
-      if (!db.projects.some(p => p.id === roomId)) {
-        const pj = createProjectObj(roomId, `物件 ${roomId}`, '', '');
-        db.projects.unshift(pj);
-        db.activeId = roomId;
-      }
-      db.projects.forEach((p) => {
-        if (!p.productLinks || typeof p.productLinks !== 'object') {
-          p.productLinks = defaultProductLinks();
-        }
-      });
-    }
-
-    function saveLocal(show = false, skipCloud = false) {
-      try {
-        const cur = currentProject();
-        if (cur) cur.updatedAt = todayStr();
-        window.name = 'SB_ROLES:' + JSON.stringify(db);
-      } catch (e) {}
-      if (show && !gasUrl) toast('保存しました');
-      if (!skipCloud && gasUrl) {
-        clearTimeout(gasSaveTimer);
-        setSyncBadge('保存待ち...', false);
-        gasSaveTimer = setTimeout(() => saveToGas(show), 400);
-      }
-    }
-
     function currentProject() {
-      return db.projects.find(p => p.id === (isolatedMode ? roomId : db.activeId)) || db.projects[0];
+      return db.projects.find(p => p.id === db.activeId) || db.projects[0];
     }
-
-    function canEdit() {
-      return role === 'master' || role === 'staff';
-    }
-
-    function canSeeCost() {
-      return role === 'master';
-    }
-
+    function canEdit() { return role === 'master' || role === 'staff'; }
+    function canSeeCost() { return role === 'master'; }
     function allowedTabs() {
       if (role === 'master') return TABS;
       if (role === 'staff') return TABS.filter(t => t.role !== 'master');
       return TABS.filter(t => t.role === 'customer');
     }
 
-    function switchRole(nextRole) {
-      role = nextRole;
-      const allowed = allowedTabs();
-      if (!allowed.some(t => t.id === activeTab)) {
-        activeTab = allowed[0] ? allowed[0].id : 'meetings';
-      }
-      renderAll();
-      toast(role === 'master' ? 'マスタ表示' : role === 'staff' ? '社員表示（原価非表示）' : '施主様表示');
+    function saveLocal(show = false) {
+      try { window.name = 'SB_FULL:' + JSON.stringify(db); } catch (e) {}
+      if (show) toast('保存しました');
     }
-
-    function switchProject(id) {
-      if (!id) return;
-      db.activeId = id;
-      roomId = id;
-      saveLocal(false);
-      renderAll();
-    }
-
-    function createProject() {
-      const id = 'pj_' + Date.now();
-      const pj = createProjectObj(id, '新規物件', '', '');
-      db.projects.unshift(pj);
-      db.activeId = id;
-      roomId = id;
-      saveLocal(true);
-      renderAll();
-    }
-
-    function applyRoomId() {
-      const input = document.getElementById('room-id-input');
-      const val = (input && input.value || '').trim();
-      if (!val) return;
-      roomId = val;
-      if (!db.projects.some(p => p.id === roomId)) {
-        db.projects.unshift(createProjectObj(roomId, `物件 ${roomId}`, '', ''));
-      }
-      db.activeId = roomId;
-      saveLocal(true);
-      renderAll();
-    }
-
-    function buildRoleUrl(targetRole) {
-      const base = `${window.location.origin}${window.location.pathname}`;
-      const gasPart = gasUrl ? `&gas=${encodeURIComponent(gasUrl)}` : '';
-      return `${base}?pj=${encodeURIComponent(roomId)}&role=${encodeURIComponent(targetRole)}&isolated=1${gasPart}`;
-    }
-
-    function copyRoleUrl(targetRole) {
-      const url = buildRoleUrl(targetRole);
+    function loadLocal() {
       try {
-        const ta = document.createElement('textarea');
-        ta.value = url;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        toast(`${targetRole === 'staff' ? '社員' : '施主'}URLをコピーしました`);
-      } catch (e) {
-        toast('コピーできませんでした');
+        if (typeof window.name === 'string' && window.name.startsWith('SB_FULL:')) {
+          const parsed = JSON.parse(window.name.slice(8));
+          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length) db = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function calcOptionTotal(pj) {
+      const o = pj.opts || {};
+      let total = 0;
+      if (o.floorType === 'concarbo') total += Number(o.floorTsubo || 0) * Number(o.floorUnitPrice || 0);
+      if (o.windowFrame === 'cloth') total += Number(o.windowCount || 0) * Number(o.windowUnitPrice || 0);
+      if (o.antenna === 'catv') total += Number(o.antennaPrice || 0);
+      if (o.ecocute === 'su46') total += Number(o.ecocutePrice || 0);
+      total += Number(o.roofPrice || 0);
+      total += Number(o.toilet1Price || 0);
+      total += Number(o.toilet2Price || 0);
+      total += Number(o.washstandPrice || 0);
+      total += Number(o.kitchenPrice || 0);
+      total += Number(o.ubPrice || 0);
+      total += Number(o.doorPrice || 0);
+      (pj.customOptions || []).forEach(r => total += Number(r.qty || 0) * Number(r.price || 0));
+      (pj.storageRows || []).forEach(r => total += Number(r.price || 0));
+      (pj.acRows || []).forEach(r => total += Number(r.price || 0));
+      return total;
+    }
+
+    window.updateOpt = function(key, val) {
+      if (!canEdit()) return;
+      currentProject().opts[key] = val;
+      saveLocal(false);
+      renderAll();
+    };
+    window.updateMeta = function(k, v) { if (!canEdit()) return; currentProject().meta[k] = v; saveLocal(false); };
+    window.switchRole = function(r) { role = r; renderAll(); };
+    window.switchProject = function(id) { db.activeId = id; saveLocal(false); renderAll(); };
+    window.createProject = function() {
+      const id = 'pj_' + Date.now();
+      db.projects.unshift(createProjectObj(id, '新規物件', '', ''));
+      db.activeId = id;
+      saveLocal(true);
+      renderAll();
+    };
+    window.switchTab = function(id) { activeTab = id; renderAll(); };
+
+    // 仕様書 行追加・削除
+    window.addExtSpec = function() { currentProject().exteriorSpec.push({ group: '', item: '', spec: '', color: '', note: '' }); saveLocal(false); renderAll(); };
+    window.delExtSpec = function(i) { currentProject().exteriorSpec.splice(i, 1); saveLocal(false); renderAll(); };
+    window.addStrSpec = function() { currentProject().structureSpec.push({ item: '', spec: '', note: '' }); saveLocal(false); renderAll(); };
+    window.delStrSpec = function(i) { currentProject().structureSpec.splice(i, 1); saveLocal(false); renderAll(); };
+    window.addIntSpec = function() { currentProject().internalMiscSpec.push({ floor: '1', room: '', spec: '', color: '', note: '' }); saveLocal(false); renderAll(); };
+    window.delIntSpec = function(i) { currentProject().internalMiscSpec.splice(i, 1); saveLocal(false); renderAll(); };
+
+    // 仕上表 行追加・削除
+    window.addFinishRow = function() {
+      const ft = currentProject().finishTable;
+      const nextNo = ft.length ? Math.max(...ft.map(r => Number(r.no || 0))) + 1 : 1;
+      ft.push({ floor: '1', no: nextNo, room: '', floorMat: '', floorColor: '', wallMat: '', wallColor: '', ceilMat: '', ceilColor: '', baseboard: '', baseboardColor: '' });
+      saveLocal(false); renderAll();
+    };
+    window.delFinishRow = function(i) { currentProject().finishTable.splice(i, 1); saveLocal(false); renderAll(); };
+
+    // カスタムオプション
+    window.addCustomOpt = function() { currentProject().customOptions.push({ name: '', spec: '', qty: 1, price: 0, note: '', url: '' }); saveLocal(false); renderAll(); };
+    window.updCustomOpt = function(i, k, v) { currentProject().customOptions[i][k] = (k === 'qty' || k === 'price') ? Number(v || 0) : v; saveLocal(false); renderAll(); };
+    window.delCustomOpt = function(i) { currentProject().customOptions.splice(i, 1); saveLocal(false); renderAll(); };
+
+    // 発注書
+    window.updPoDate = function(v) { const po = currentProject().purchaseOrders.find(x => x.id === activePoId); if (po) { po.date = v; saveLocal(false); } };
+    window.addPoRow = function() { const po = currentProject().purchaseOrders.find(x => x.id === activePoId); if (po) { po.rows.push({ maker: '', item: '', code: '', qty: 1, price: 0 }); saveLocal(false); renderAll(); } };
+    window.updPoRow = function(i, k, v) { const po = currentProject().purchaseOrders.find(x => x.id === activePoId); if (po && po.rows[i]) { po.rows[i][k] = (k === 'qty' || k === 'price') ? Number(v || 0) : v; saveLocal(false); renderAll(); } };
+    window.delPoRow = function(i) { const po = currentProject().purchaseOrders.find(x => x.id === activePoId); if (po) { po.rows.splice(i, 1); saveLocal(false); renderAll(); } };
+
+    // お施主様依頼・フォルダ
+    window.addReq = function() { currentProject().requests.push({ date: todayStr(), cat: 'その他', text: '', status: '未対応', memo: '' }); saveLocal(false); renderAll(); };
+    window.delReq = function(i) { currentProject().requests.splice(i, 1); saveLocal(false); renderAll(); };
+    window.addFolderItem = function(fid) { currentProject().folders[fid].items.push({ date: todayStr(), name: '', url: '', note: '' }); saveLocal(false); renderAll(); };
+    window.delFolderItem = function(fid, i) { currentProject().folders[fid].items.splice(i, 1); saveLocal(false); renderAll(); };
+    window.setAllFolderParentUrl = function(url) {
+      const f = currentProject().folders;
+      ['drawings', 'schedule_docs', 'meetings_docs'].forEach(k => { if (f[k]) f[k].parentUrl = url; });
+      saveLocal(false); renderAll(); toast('3つのフォルダすべての親URLに反映しました');
+    };
+
+    // 配送スケジュール
+    window.addScheduleRow = function() { currentProject().schedule.push({ date: '', item: '' }); saveLocal(false); renderAll(); };
+    window.updScheduleRow = function(i, k, v) { if (currentProject().schedule[i]) { currentProject().schedule[i][k] = v; saveLocal(false); } };
+    window.delScheduleRow = function(i) { currentProject().schedule.splice(i, 1); saveLocal(false); renderAll(); };
+
+    // 商品リスト（追加・編集・削除・発注書へ追加）
+    window.addProductRow = function() {
+      if (!canEdit()) return;
+      const pj = currentProject();
+      if (!Array.isArray(pj.productList)) pj.productList = defaultProductList();
+      const cat = productFilterCat === 'すべて' ? '' : productFilterCat;
+      pj.productList.unshift({ cat, maker: '', name: '', code: '', listPrice: 0, netPrice: 0 });
+      saveLocal(false); renderAll();
+    };
+    window.updProductRow = function(i, k, v) {
+      if (!canEdit()) return;
+      const pj = currentProject();
+      if (pj.productList && pj.productList[i]) {
+        pj.productList[i][k] = (k === 'listPrice' || k === 'netPrice') ? Number(v || 0) : v;
+        saveLocal(false);
       }
-    }
-
-    function updateMeta(k, v) {
-      if (!canEdit()) return;
-      currentProject().meta[k] = v;
-      saveLocal(false);
-    }
-
-    function updateSpec(k, v) {
-      if (!canEdit()) return;
-      currentProject().specs[k] = v;
-      saveLocal(false);
-    }
-
-    function updateLink(k, v) {
-      if (!canEdit()) return;
-      currentProject().links[k] = v;
-      saveLocal(false);
-    }
-
-    function updateSubSpec(tabId, key, val) {
+    };
+    window.delProductRow = function(i) {
       if (!canEdit()) return;
       const pj = currentProject();
-      if (!pj.subSpecs || typeof pj.subSpecs !== 'object') pj.subSpecs = {};
-      if (!pj.subSpecs[tabId] || typeof pj.subSpecs[tabId] !== 'object') pj.subSpecs[tabId] = {};
-      pj.subSpecs[tabId][key] = val;
-      saveLocal(false);
-    }
-
-    function switchTab(tabId) {
-      activeTab = tabId;
-      renderAll();
-    }
-
-    function addSashRow() {
-      if (!canEdit()) return;
-      const pj = currentProject();
-      if (!Array.isArray(pj.sash)) pj.sash = [];
-      pj.sash.push({ id: 's_' + Date.now(), room: '', code: '', model: '', size: '', kind: '', cost: 0, note: '' });
-      saveLocal(false);
-      renderAll();
-    }
-
-    function updSash(i, key, val) {
-      if (!canEdit()) return;
-      const pj = currentProject();
-      if (!pj.sash || !pj.sash[i]) return;
-      pj.sash[i][key] = key === 'cost' ? Number(val || 0) : val;
-      saveLocal(false);
-    }
-
-    function delSashRow(i) {
-      if (!canEdit()) return;
-      const pj = currentProject();
-      if (!Array.isArray(pj.sash)) return;
-      pj.sash.splice(i, 1);
-      saveLocal(true);
-      renderAll();
-    }
-
-    function addProductLink(tabId) {
-      if (!canEdit()) return;
-      const titleEl = document.getElementById('prod-link-title');
-      const urlEl = document.getElementById('prod-link-url');
-      const url = (urlEl && urlEl.value || '').trim();
-      if (!url) {
-        toast('URLを入力してください');
-        return;
+      if (Array.isArray(pj.productList)) {
+        pj.productList.splice(i, 1);
+        saveLocal(false); renderAll();
       }
-      const title = (titleEl && titleEl.value || '').trim() || url;
+    };
+    window.addProductToPo = function(i) {
       const pj = currentProject();
-      if (!pj.productLinks || typeof pj.productLinks !== 'object') pj.productLinks = {};
-      if (!Array.isArray(pj.productLinks[tabId])) pj.productLinks[tabId] = [];
-      pj.productLinks[tabId].push({ id: 'pl_' + Date.now(), title, url });
-      saveLocal(true);
-      renderAll();
-    }
-
-    function delProductLink(tabId, id) {
-      if (!canEdit()) return;
-      const pj = currentProject();
-      if (!pj.productLinks || !Array.isArray(pj.productLinks[tabId])) return;
-      pj.productLinks[tabId] = pj.productLinks[tabId].filter(item => item.id !== id);
-      saveLocal(true);
-      renderAll();
-    }
-
-    function restoreDefaultProductLinks(tabId) {
-      if (!canEdit()) return;
-      const pj = currentProject();
-      if (!pj.productLinks || typeof pj.productLinks !== 'object') pj.productLinks = {};
-      const defaults = defaultProductLinks();
-      pj.productLinks[tabId] = Array.isArray(defaults[tabId]) ? defaults[tabId].map(x => ({ ...x })) : [];
-      saveLocal(true);
-      renderAll();
-    }
-
-    function addComment() {
-      const inp = document.getElementById('new-comment');
-      const txt = (inp && inp.value || '').trim();
-      if (!txt) return;
-      const pj = currentProject();
-      pj.comments.unshift({ id: 'c_' + Date.now(), date: todayStr(), role, text: txt });
-      saveLocal(true);
-      renderAll();
-    }
-
-    function handleBulkPhotos(files) {
-      if (!canEdit() || !files || !files.length) return;
-      const pj = currentProject();
-      const list = Array.from(files);
-      let done = 0;
-      list.forEach((f) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          pj.photos.unshift({
-            id: 'ph_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            name: f.name,
-            date: todayStr(),
-            note: '',
-            dataUrl: reader.result
-          });
-          done++;
-          if (done === list.length) {
-            saveLocal(true);
-            renderAll();
-          }
-        };
-        reader.readAsDataURL(f);
+      const item = pj.productList[i];
+      if (!item) return;
+      const po = pj.purchaseOrders.find(x => x.id === targetPoId) || pj.purchaseOrders[0];
+      if (!po) return;
+      po.rows.push({
+        maker: item.maker || '',
+        item: item.name || '',
+        code: item.code || '',
+        qty: 1,
+        price: Number(item.netPrice || 0)
       });
-    }
+      activePoId = po.id;
+      saveLocal(false);
+      toast(`「${item.name || item.code}」を発注書【${po.title}】に追加しました`);
+    };
 
-    function delPhoto(id) {
-      if (!canEdit()) return;
-      const pj = currentProject();
-      pj.photos = (pj.photos || []).filter(p => p.id !== id);
-      saveLocal(true);
-      renderAll();
+    function urlInputRow(key, val, label = '商品・カタログURL') {
+      return `
+        <div class="flex items-center gap-1.5 mt-1.5">
+          <input type="url" value="${esc(val || '')}" onchange="updateOpt('${key}', this.value)" placeholder="${label} (https://...)" class="flex-1 border border-slate-300 rounded px-2 py-1 text-[11px]">
+          ${val ? `<a href="${esc(val)}" target="_blank" rel="noopener" class="px-2 py-1 rounded bg-slate-900 text-white text-[11px] font-bold shrink-0">開く</a>` : ''}
+        </div>`;
     }
-
-    function manualSave() {
-      saveLocal(true);
-      if (gasUrl) saveToGas(true);
+    function presInputRow(key, val) {
+      return `
+        <div class="flex items-center gap-1.5 mt-1">
+          <input type="url" value="${esc(val || '')}" onchange="updateOpt('${key}', this.value)" placeholder="プレゼン資料PDFリンク (https://...)" class="flex-1 border border-blue-300 bg-blue-50/40 rounded px-2 py-1 text-[11px]">
+          ${val ? `<a href="${esc(val)}" target="_blank" rel="noopener" class="px-2 py-1 rounded bg-blue-600 text-white text-[11px] font-bold shrink-0">資料</a>` : ''}
+        </div>`;
     }
 
     function renderAll() {
       const pj = currentProject();
       const allowed = allowedTabs();
-      if (!allowed.some(t => t.id === activeTab)) {
-        activeTab = allowed[0].id;
-      }
+      if (!allowed.some(t => t.id === activeTab)) activeTab = allowed[0].id;
 
-      const sub = document.getElementById('role-subtitle');
-      if (sub) {
-        sub.textContent = role === 'master'
-          ? '株式会社青木工務店｜マスタ表示'
-          : role === 'staff'
-            ? '株式会社青木工務店｜社員表示（仕入値・原価非表示）'
-            : '株式会社青木工務店｜施主様表示（閲覧・コメント）';
-      }
+      document.getElementById('role-subtitle').textContent =
+        role === 'master' ? '株式会社青木工務店｜マスタ表示' :
+        role === 'staff' ? '株式会社青木工務店｜社員表示（原価非表示）' : '株式会社青木工務店｜施主様表示';
+      document.getElementById('role-select').value = role;
+      document.getElementById('pj-select').innerHTML = db.projects.map(p => `<option value="${esc(p.id)}" ${p.id===pj.id?'selected':''}>${esc(p.meta.name||p.id)}</option>`).join('');
+      document.getElementById('meta-name').value = pj.meta.name || '';
+      document.getElementById('meta-client').value = pj.meta.client || '';
+      document.getElementById('meta-place').value = pj.meta.place || '';
+      document.getElementById('opt-total-display').textContent = yen(calcOptionTotal(pj));
+      document.getElementById('opt-summary-box').classList.toggle('hidden', activeTab === 'spec' || activeTab === 'sash');
 
-      const roleSel = document.getElementById('role-select');
-      if (roleSel) roleSel.value = role;
+      document.getElementById('tab-bar').innerHTML = allowed.map(t => `
+        <button type="button" onclick="switchTab('${t.id}')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${t.id===activeTab?'bg-slate-900 text-white':'text-slate-600 hover:bg-slate-100'}">${esc(t.label)}</button>
+      `).join('');
 
-      const pjSel = document.getElementById('pj-select');
-      if (pjSel) {
-        pjSel.classList.toggle('hidden', isolatedMode || role === 'customer');
-        pjSel.innerHTML = db.projects.map(p => `<option value="${esc(p.id)}" ${p.id === pj.id ? 'selected' : ''}>${esc(p.meta.name || p.id)}</option>`).join('');
-      }
+      const c = document.getElementById('panels-container');
 
-      const btnNew = document.getElementById('btn-new-pj');
-      if (btnNew) btnNew.classList.toggle('hidden', !canEdit() || isolatedMode);
-
-      const roomBar = document.getElementById('room-bar');
-      if (roomBar) roomBar.classList.toggle('hidden', role !== 'master');
-
-      const roomInput = document.getElementById('room-id-input');
-      if (roomInput) roomInput.value = roomId;
-
-      const gasInput = document.getElementById('gas-url-input');
-      if (gasInput && document.activeElement !== gasInput) gasInput.value = gasUrl;
-
-      const metaName = document.getElementById('meta-name');
-      const metaClient = document.getElementById('meta-client');
-      const metaPlace = document.getElementById('meta-place');
-      if (metaName) { metaName.value = pj.meta.name || ''; metaName.disabled = !canEdit(); }
-      if (metaClient) { metaClient.value = pj.meta.client || ''; metaClient.disabled = !canEdit(); }
-      if (metaPlace) { metaPlace.value = pj.meta.place || ''; metaPlace.disabled = !canEdit(); }
-
-      const tabBar = document.getElementById('tab-bar');
-      if (tabBar) {
-        tabBar.innerHTML = allowed.map(t => {
-          const active = t.id === activeTab;
-          return `<button type="button" onclick="switchTab('${t.id}')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}">${esc(t.label)}</button>`;
-        }).join('');
-      }
-
-      const container = document.getElementById('panels-container');
-      if (!container) return;
-
-      if (activeTab === 'projects') {
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <h2 class="text-base font-extrabold mb-3">物件一覧（${isolatedMode ? '専用URL表示中の1件' : db.projects.length + '件'}）</h2>
-            <div class="overflow-x-auto border border-slate-200 rounded-xl">
-              <table class="w-full text-xs">
-                <thead class="bg-slate-100"><tr><th class="p-2.5 text-left">工事名</th><th class="p-2.5 text-left">施主様</th><th class="p-2.5 text-left">担当・建築地</th><th class="p-2.5 text-center">操作</th></tr></thead>
-                <tbody class="divide-y divide-slate-200">
-                  ${(isolatedMode ? [pj] : db.projects).map(p => `
-                    <tr>
-                      <td class="p-2.5 font-bold">${esc(p.meta.name || p.id)}</td>
-                      <td class="p-2.5">${esc(p.meta.client || '')}</td>
-                      <td class="p-2.5">${esc(p.meta.place || '')}</td>
-                      <td class="p-2.5 text-center"><button type="button" onclick="switchProject('${esc(p.id)}');switchTab('sash')" class="px-2.5 py-1 rounded bg-slate-900 text-white font-bold">開く</button></td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+      if (activeTab === 'options') {
+        const o = pj.opts;
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+            <h2 class="text-base font-extrabold">標準・オプション選択（変動額・URL・プレゼン資料対応）</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">床材</div>
+                <select onchange="updateOpt('floorType', this.value)" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                  <option value="ikuta" ${o.floorType==='ikuta'?'selected':''}>標準：ikuta（+0円）</option>
+                  <option value="eidai" ${o.floorType==='eidai'?'selected':''}>標準：EIDAI 銘樹モクトーン（+0円）</option>
+                  <option value="concarbo" ${o.floorType==='concarbo'?'selected':''}>オプション：EIDAI コンカーボ</option>
+                  <option value="other" ${o.floorType==='other'?'selected':''}>その他（自由入力）</option>
+                </select>
+                <div class="flex gap-1.5">
+                  <input type="number" value="${o.floorTsubo}" onchange="updateOpt('floorTsubo', Number(this.value))" placeholder="坪数" class="w-1/2 border border-slate-300 bg-white rounded px-2 py-1">
+                  <input type="number" value="${o.floorUnitPrice}" onchange="updateOpt('floorUnitPrice', Number(this.value))" placeholder="単価/坪" class="w-1/2 border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                </div>
+                <input type="text" value="${esc(o.floorMemo)}" onchange="updateOpt('floorMemo', this.value)" placeholder="備考・色柄" class="w-full border border-slate-300 bg-white rounded px-2 py-1">
+                ${urlInputRow('floorUrl', o.floorUrl)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">窓枠</div>
+                <select onchange="updateOpt('windowFrame', this.value)" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                  <option value="panasonic" ${o.windowFrame==='panasonic'?'selected':''}>標準：Panasonic 窓枠</option>
+                  <option value="cloth" ${o.windowFrame==='cloth'?'selected':''}>オプション：クロス巻き仕上げ</option>
+                  <option value="other" ${o.windowFrame==='other'?'selected':''}>その他（自由入力）</option>
+                </select>
+                <div class="flex gap-1.5">
+                  <input type="number" value="${o.windowCount}" onchange="updateOpt('windowCount', Number(this.value))" placeholder="か所数" class="w-1/2 border border-slate-300 bg-white rounded px-2 py-1">
+                  <input type="number" value="${o.windowUnitPrice}" onchange="updateOpt('windowUnitPrice', Number(this.value))" placeholder="単価/か所" class="w-1/2 border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                </div>
+                <input type="text" value="${esc(o.windowMemo)}" onchange="updateOpt('windowMemo', this.value)" placeholder="備考" class="w-full border border-slate-300 bg-white rounded px-2 py-1">
+                ${urlInputRow('windowUrl', o.windowUrl)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">アンテナ</div>
+                <select onchange="updateOpt('antenna', this.value)" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                  <option value="smart" ${o.antenna==='smart'?'selected':''}>標準：壁付けスマートタイプ</option>
+                  <option value="catv" ${o.antenna==='catv'?'selected':''}>ケーブルテレビ（変動額）</option>
+                  <option value="other" ${o.antenna==='other'?'selected':''}>その他（自由入力）</option>
+                </select>
+                <input type="number" value="${o.antennaPrice}" onchange="updateOpt('antennaPrice', Number(this.value))" placeholder="差額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                <input type="text" value="${esc(o.antennaMemo)}" onchange="updateOpt('antennaMemo', this.value)" placeholder="備考" class="w-full border border-slate-300 bg-white rounded px-2 py-1">
+                ${urlInputRow('antennaUrl', o.antennaUrl)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">エコキュート</div>
+                <select onchange="updateOpt('ecocute', this.value)" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                  <option value="s37" ${o.ecocute==='s37'?'selected':''}>標準：Sシリーズ 370L HE-S37NQS</option>
+                  <option value="su46" ${o.ecocute==='su46'?'selected':''}>OP：ウルトラ高圧 460L HE-SU46NQS</option>
+                  <option value="other" ${o.ecocute==='other'?'selected':''}>その他（自由入力）</option>
+                </select>
+                <input type="number" value="${o.ecocutePrice}" onchange="updateOpt('ecocutePrice', Number(this.value))" placeholder="差額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                <input type="text" value="${esc(o.ecocuteMemo)}" onchange="updateOpt('ecocuteMemo', this.value)" placeholder="備考" class="w-full border border-slate-300 bg-white rounded px-2 py-1">
+                ${urlInputRow('ecocuteUrl', o.ecocuteUrl)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">1F トイレ（プレゼンボード連携）</div>
+                <select onchange="updateOpt('toilet1', this.value)" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                  <option value="alauno" ${o.toilet1==='alauno'?'selected':''}>標準：Panasonic アラウーノ S160</option>
+                  <option value="zj1" ${o.toilet1==='zj1'?'selected':''}>変更：TOTO ZJ1</option>
+                  <option value="other" ${o.toilet1==='other'?'selected':''}>その他（自由入力）</option>
+                </select>
+                <input type="number" value="${o.toilet1Price}" onchange="updateOpt('toilet1Price', Number(this.value))" placeholder="差額・金額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                <input type="text" value="${esc(o.toilet1Memo)}" onchange="updateOpt('toilet1Memo', this.value)" placeholder="備考" class="w-full border border-slate-300 bg-white rounded px-2 py-1">
+                ${urlInputRow('toilet1Url', o.toilet1Url)}
+                ${presInputRow('toilet1Pres', o.toilet1Pres)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">2F トイレ（プレゼンボード連携）</div>
+                <select onchange="updateOpt('toilet2', this.value)" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                  <option value="zj1" ${o.toilet2==='zj1'?'selected':''}>標準：TOTO ZJ1（手洗い無し）</option>
+                  <option value="alauno" ${o.toilet2==='alauno'?'selected':''}>変更：Panasonic アラウーノ S160</option>
+                  <option value="other" ${o.toilet2==='other'?'selected':''}>その他（自由入力）</option>
+                </select>
+                <input type="number" value="${o.toilet2Price}" onchange="updateOpt('toilet2Price', Number(this.value))" placeholder="差額・金額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                <input type="text" value="${esc(o.toilet2Memo)}" onchange="updateOpt('toilet2Memo', this.value)" placeholder="備考" class="w-full border border-slate-300 bg-white rounded px-2 py-1">
+                ${urlInputRow('toilet2Url', o.toilet2Url)}
+                ${presInputRow('toilet2Pres', o.toilet2Pres)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">洗面化粧台（プレゼンボード連携）</div>
+                <input type="text" value="${esc(o.washstandMemo)}" onchange="updateOpt('washstandMemo', this.value)" placeholder="仕様・メモ（例：Panasonic Cライン）" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                <input type="number" value="${o.washstandPrice}" onchange="updateOpt('washstandPrice', Number(this.value))" placeholder="金額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                ${urlInputRow('washstandUrl', o.washstandUrl)}
+                ${presInputRow('washstandPres', o.washstandPres)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">キッチン（Panasonic Sクラス）</div>
+                <input type="text" value="${esc(o.kitchenMemo)}" onchange="updateOpt('kitchenMemo', this.value)" placeholder="仕様・メモ" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                <input type="number" value="${o.kitchenPrice}" onchange="updateOpt('kitchenPrice', Number(this.value))" placeholder="金額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                ${urlInputRow('kitchenUrl', o.kitchenUrl)}
+                ${presInputRow('kitchenPres', o.kitchenPres)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">ユニットバス（Panasonic オフローラ）</div>
+                <input type="text" value="${esc(o.ubMemo)}" onchange="updateOpt('ubMemo', this.value)" placeholder="仕様・メモ" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                <input type="number" value="${o.ubPrice}" onchange="updateOpt('ubPrice', Number(this.value))" placeholder="金額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                ${urlInputRow('ubUrl', o.ubUrl)}
+                ${presInputRow('ubPres', o.ubPres)}
+              </div>
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                <div class="font-extrabold">建具（Panasonic ベリティス）</div>
+                <input type="text" value="${esc(o.doorMemo)}" onchange="updateOpt('doorMemo', this.value)" placeholder="仕様・メモ" class="w-full border border-slate-300 bg-white rounded px-2 py-1.5">
+                <input type="number" value="${o.doorPrice}" onchange="updateOpt('doorPrice', Number(this.value))" placeholder="金額（税抜）" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1">
+                ${urlInputRow('doorUrl', o.doorUrl)}
+                ${presInputRow('doorPres', o.doorPres)}
+              </div>
             </div>
-          </div>
-        `;
+            <div class="pt-3 border-t border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-sm">物件別カスタムオプション・追加工事（行追加）</h3>
+                <button type="button" onclick="addCustomOpt()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">＋ 行を追加</button>
+              </div>
+              <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full">
+                  <thead class="bg-slate-100"><tr><th class="p-2 text-left">項目名</th><th class="p-2 text-left">仕様</th><th class="p-2 text-right w-16">数量</th><th class="p-2 text-right w-24">単価</th><th class="p-2 text-right w-24">小計</th><th class="p-2 text-left">リンクURL</th><th class="p-2 w-12">削除</th></tr></thead>
+                  <tbody class="divide-y divide-slate-200">
+                    ${pj.customOptions.map((r,i)=>`
+                      <tr>
+                        <td class="p-1.5"><input value="${esc(r.name)}" onchange="updCustomOpt(${i},'name',this.value)" class="w-full border rounded px-2 py-1"></td>
+                        <td class="p-1.5"><input value="${esc(r.spec)}" onchange="updCustomOpt(${i},'spec',this.value)" class="w-full border rounded px-2 py-1"></td>
+                        <td class="p-1.5"><input type="number" value="${r.qty}" onchange="updCustomOpt(${i},'qty',this.value)" class="w-full border rounded px-2 py-1 text-right"></td>
+                        <td class="p-1.5"><input type="number" value="${r.price}" onchange="updCustomOpt(${i},'price',this.value)" class="w-full border border-amber-300 bg-amber-50 rounded px-2 py-1 text-right"></td>
+                        <td class="p-2 text-right font-bold tabular">${yen(r.qty*r.price)}</td>
+                        <td class="p-1.5 flex gap-1"><input value="${esc(r.url)}" onchange="updCustomOpt(${i},'url',this.value)" class="flex-1 border rounded px-2 py-1" placeholder="https://...">${r.url?`<a href="${esc(r.url)}" target="_blank" class="px-2 py-1 rounded bg-slate-900 text-white font-bold">開く</a>`:''}</td>
+                        <td class="p-1.5 text-center"><button type="button" onclick="delCustomOpt(${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>
+                      </tr>`).join('') || '<tr><td colspan="7" class="p-3 text-center text-slate-400">追加オプションはありません。</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>`;
         return;
       }
 
-      if (activeTab === 'meetings') {
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h2 class="text-base font-extrabold">1. 打ち合わせ・コメント</h2>
-            <div class="flex gap-2">
-              <input id="new-comment" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs" placeholder="コメントを入力">
-              <button type="button" onclick="addComment()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">追加</button>
+      if (activeTab === 'spec') {
+        const dis = canEdit() ? '' : 'disabled';
+        c.innerHTML = `
+          <div class="print-sheet bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5 text-xs">
+            <div class="flex items-center justify-between border-b-2 border-slate-900 pb-3">
+              <div><h2 class="text-xl font-extrabold">仕様書（${esc(pj.meta.name)}）</h2><div class="text-slate-600">${esc(pj.meta.client)} ／ ${esc(pj.meta.place)}</div></div>
+              <button type="button" onclick="window.print()" class="no-print px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">仕様書をPDF出力</button>
             </div>
-            <div class="space-y-2">
-              ${(pj.comments || []).map(c => `<div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs"><div class="font-bold text-blue-900">${esc(c.date)}（${esc(c.role)}）</div><div class="mt-0.5">${esc(c.text)}</div></div>`).join('') || '<div class="text-xs text-slate-500">コメントはまだありません。</div>'}
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-extrabold text-sm">1. 外部仕上・開口部・断熱・換気フード（全項目編集可）</h3>
+                ${canEdit() ? '<button type="button" onclick="addExtSpec()" class="no-print px-2.5 py-1 rounded bg-blue-600 text-white font-bold">＋ 行を追加</button>' : ''}
+              </div>
+              <div class="overflow-x-auto"><table class="w-full border border-slate-300">
+                <thead class="bg-slate-100"><tr><th class="p-1.5 border text-left w-32">分類</th><th class="p-1.5 border text-left w-40">箇所</th><th class="p-1.5 border text-left">仕様</th><th class="p-1.5 border text-left w-36">色柄</th><th class="p-1.5 border text-left w-36">備考</th>${canEdit()?'<th class="p-1.5 border w-12 no-print">削除</th>':''}</tr></thead>
+                <tbody>${pj.exteriorSpec.map((r,i)=>`<tr>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.group)}" onchange="currentProject().exteriorSpec[${i}].group=this.value;saveLocal(false)" class="w-full font-bold border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.item)}" onchange="currentProject().exteriorSpec[${i}].item=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.spec)}" onchange="currentProject().exteriorSpec[${i}].spec=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.color)}" onchange="currentProject().exteriorSpec[${i}].color=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.note)}" onchange="currentProject().exteriorSpec[${i}].note=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  ${canEdit()?`<td class="p-1 border text-center no-print"><button type="button" onclick="delExtSpec(${i})" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>`:''}
+                </tr>`).join('')}</tbody>
+              </table></div>
             </div>
-          </div>
-        `;
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-extrabold text-sm">2. 構造（全項目編集可）</h3>
+                ${canEdit() ? '<button type="button" onclick="addStrSpec()" class="no-print px-2.5 py-1 rounded bg-blue-600 text-white font-bold">＋ 行を追加</button>' : ''}
+              </div>
+              <div class="overflow-x-auto"><table class="w-full border border-slate-300">
+                <thead class="bg-slate-100"><tr><th class="p-1.5 border text-left w-44">項目</th><th class="p-1.5 border text-left">仕様</th><th class="p-1.5 border text-left w-56">備考</th>${canEdit()?'<th class="p-1.5 border w-12 no-print">削除</th>':''}</tr></thead>
+                <tbody>${pj.structureSpec.map((r,i)=>`<tr>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.item)}" onchange="currentProject().structureSpec[${i}].item=this.value;saveLocal(false)" class="w-full font-bold border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.spec)}" onchange="currentProject().structureSpec[${i}].spec=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.note)}" onchange="currentProject().structureSpec[${i}].note=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  ${canEdit()?`<td class="p-1 border text-center no-print"><button type="button" onclick="delStrSpec(${i})" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>`:''}
+                </tr>`).join('')}</tbody>
+              </table></div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-extrabold text-sm">3. 内部仕上・設備・タイル（全項目編集可）</h3>
+                ${canEdit() ? '<button type="button" onclick="addIntSpec()" class="no-print px-2.5 py-1 rounded bg-blue-600 text-white font-bold">＋ 行を追加</button>' : ''}
+              </div>
+              <div class="overflow-x-auto"><table class="w-full border border-slate-300">
+                <thead class="bg-slate-100"><tr><th class="p-1.5 border w-14">階</th><th class="p-1.5 border text-left w-40">部屋名</th><th class="p-1.5 border text-left">仕様</th><th class="p-1.5 border text-left w-36">色柄</th><th class="p-1.5 border text-left w-40">備考</th>${canEdit()?'<th class="p-1.5 border w-12 no-print">削除</th>':''}</tr></thead>
+                <tbody>${pj.internalMiscSpec.map((r,i)=>`<tr>
+                  <td class="p-1 border text-center"><input ${dis} value="${esc(r.floor)}" onchange="currentProject().internalMiscSpec[${i}].floor=this.value;saveLocal(false)" class="w-10 text-center border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.room)}" onchange="currentProject().internalMiscSpec[${i}].room=this.value;saveLocal(false)" class="w-full font-bold border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.spec)}" onchange="currentProject().internalMiscSpec[${i}].spec=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.color)}" onchange="currentProject().internalMiscSpec[${i}].color=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  <td class="p-1 border"><input ${dis} value="${esc(r.note)}" onchange="currentProject().internalMiscSpec[${i}].note=this.value;saveLocal(false)" class="w-full border border-slate-200 rounded px-1 py-0.5"></td>
+                  ${canEdit()?`<td class="p-1 border text-center no-print"><button type="button" onclick="delIntSpec(${i})" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>`:''}
+                </tr>`).join('')}</tbody>
+              </table></div>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (activeTab === 'finish') {
+        const dis = canEdit() ? '' : 'disabled';
+        c.innerHTML = `
+          <div class="print-sheet bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold">仕上表（全${pj.finishTable.length}部屋・全項目編集可・アクセント①〜⑤）</h2>
+              <div class="no-print flex gap-2">
+                ${canEdit() ? '<button type="button" onclick="addFinishRow()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">＋ 部屋を追加</button>' : ''}
+                <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">仕上表をPDF出力</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="w-full">
+              <thead class="bg-slate-100"><tr><th class="p-2 w-12">階</th><th class="p-2 w-12">No</th><th class="p-2 text-left w-36">部屋名</th><th class="p-2 text-left w-24">床仕上</th><th class="p-2 text-left w-44">床色柄</th><th class="p-2 text-left w-24">壁仕上</th><th class="p-2 text-left w-28">壁色柄</th><th class="p-2 text-left w-24">天井仕上</th><th class="p-2 text-left w-28">天井色柄</th><th class="p-2 text-left w-28">巾木</th><th class="p-2 text-left w-28">巾木色柄</th>${canEdit()?'<th class="p-2 w-12 no-print">削除</th>':''}</tr></thead>
+              <tbody class="divide-y divide-slate-200">${pj.finishTable.map((r,i)=>`<tr>
+                <td class="p-1"><input ${dis} value="${esc(r.floor)}" onchange="currentProject().finishTable[${i}].floor=this.value;saveLocal(false)" class="w-10 text-center border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} type="number" value="${esc(r.no)}" onchange="currentProject().finishTable[${i}].no=Number(this.value||0);saveLocal(false)" class="w-10 text-center border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.room)}" onchange="currentProject().finishTable[${i}].room=this.value;saveLocal(false)" class="w-full font-bold border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.floorMat)}" onchange="currentProject().finishTable[${i}].floorMat=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.floorColor)}" onchange="currentProject().finishTable[${i}].floorColor=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.wallMat)}" onchange="currentProject().finishTable[${i}].wallMat=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.wallColor)}" onchange="currentProject().finishTable[${i}].wallColor=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.ceilMat)}" onchange="currentProject().finishTable[${i}].ceilMat=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.ceilColor)}" onchange="currentProject().finishTable[${i}].ceilColor=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.baseboard)}" onchange="currentProject().finishTable[${i}].baseboard=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                <td class="p-1"><input ${dis} value="${esc(r.baseboardColor)}" onchange="currentProject().finishTable[${i}].baseboardColor=this.value;saveLocal(false)" class="w-full border rounded px-1 py-0.5"></td>
+                ${canEdit()?`<td class="p-1 text-center no-print"><button type="button" onclick="delFinishRow(${i})" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>`:''}
+              </tr>`).join('')}</tbody>
+            </table></div>
+            <div>
+              <h3 class="font-extrabold text-sm mb-2">アクセントクロス ①〜⑤（メーカー・品番編集可）</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${pj.accents.map((a,i)=>`
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                  <div class="font-bold">アクセント${a.no}</div>
+                  <input ${dis} value="${esc(a.maker)}" onchange="currentProject().accents[${i}].maker=this.value;saveLocal(false)" placeholder="メーカー" class="w-full border bg-white rounded px-2 py-1">
+                  <input ${dis} value="${esc(a.code)}" onchange="currentProject().accents[${i}].code=this.value;saveLocal(false)" placeholder="品番" class="w-full border bg-white rounded px-2 py-1 font-mono">
+                </div>`).join('')}</div>
+            </div>
+          </div>`;
         return;
       }
 
       if (activeTab === 'sash') {
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        c.innerHTML = `
+          <div class="print-sheet bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-base font-extrabold">6. 冊子表（${(pj.sash || []).length}行）</h2>
-              ${canEdit() ? '<button type="button" onclick="addSashRow()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">＋ 行を追加</button>' : ''}
+              <h2 class="text-base font-extrabold">サッシ表（冊子詳細・全${pj.sash.length}項目）</h2>
+              <button type="button" onclick="window.print()" class="no-print px-3.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold">サッシ表をPDF出力</button>
             </div>
-            <div class="overflow-x-auto border border-slate-200 rounded-xl">
-              <table class="w-full text-xs">
-                <thead class="bg-slate-100">
-                  <tr>
-                    <th class="p-2 text-left">部屋</th>
-                    <th class="p-2 text-left">記号</th>
-                    <th class="p-2 text-left">型番</th>
-                    <th class="p-2 text-left">サイズ</th>
-                    <th class="p-2 text-left">種別</th>
-                    ${canSeeCost() ? '<th class="p-2 text-right">仕入値（マスタのみ）</th>' : ''}
-                    <th class="p-2 text-left">備考</th>
-                    ${canEdit() ? '<th class="p-2 text-center w-14">削除</th>' : ''}
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-200">
-                  ${(pj.sash || []).map((r, i) => `
-                    <tr>
-                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-full border border-slate-300 rounded px-2 py-1" value="${esc(r.room)}" onchange="updSash(${i},'room',this.value)"></td>
-                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-20 border border-slate-300 rounded px-2 py-1" value="${esc(r.code)}" onchange="updSash(${i},'code',this.value)"></td>
-                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-24 border border-slate-300 rounded px-2 py-1" value="${esc(r.model)}" onchange="updSash(${i},'model',this.value)"></td>
-                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-28 border border-slate-300 rounded px-2 py-1" value="${esc(r.size)}" onchange="updSash(${i},'size',this.value)"></td>
-                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-24 border border-slate-300 rounded px-2 py-1" value="${esc(r.kind)}" onchange="updSash(${i},'kind',this.value)"></td>
-                      ${canSeeCost() ? `<td class="p-1.5 text-right"><input type="number" class="w-24 border border-amber-300 bg-amber-50 rounded px-2 py-1 text-right tabular" value="${esc(r.cost || 0)}" onchange="updSash(${i},'cost',this.value)"></td>` : ''}
-                      <td class="p-1.5"><input ${canEdit() ? '' : 'disabled'} class="w-full border border-slate-300 rounded px-2 py-1" value="${esc(r.note)}" onchange="updSash(${i},'note',this.value)"></td>
-                      ${canEdit() ? `<td class="p-1.5 text-center"><button type="button" onclick="delSashRow(${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">×</button></td>` : ''}
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+            <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <span class="font-bold">サッシ一括カタログURL：</span>
+              <input type="url" value="${esc(pj.sashCatalogUrl)}" onchange="currentProject().sashCatalogUrl=this.value;saveLocal(false);renderAll()" placeholder="https://..." class="flex-1 min-w-[200px] border rounded px-2.5 py-1">
+              ${pj.sashCatalogUrl ? `<a href="${esc(pj.sashCatalogUrl)}" target="_blank" class="px-3 py-1 rounded bg-blue-600 text-white font-bold">開く</a>` : ''}
             </div>
-          </div>
-        `;
-        return;
-      }
-
-      if (activeTab === 'photos') {
-        const photos = pj.photos || [];
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-base font-extrabold">現場写真（${photos.length}枚）</h2>
-              ${canEdit() ? '<label class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold cursor-pointer">一括アップロード<input type="file" accept="image/*" multiple class="hidden" onchange="handleBulkPhotos(this.files)"></label>' : ''}
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              ${photos.map(p => `
-                <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
-                  <img src="${p.dataUrl}" alt="${esc(p.name)}" class="w-full h-36 object-cover">
-                  <div class="p-2 text-[11px] space-y-1">
-                    <div class="font-bold truncate">${esc(p.name)}</div>
-                    <div class="text-slate-500">${esc(p.date)}</div>
-                    ${canEdit() ? `<button type="button" onclick="delPhoto('${esc(p.id)}')" class="text-rose-700 font-bold">削除</button>` : ''}
-                  </div>
-                </div>
-              `).join('') || '<div class="col-span-full text-xs text-slate-500">まだ写真がありません。</div>'}
-            </div>
-          </div>
-        `;
+            <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="w-full">
+              <thead class="bg-slate-100"><tr><th class="p-2 text-left">部屋名</th><th class="p-2">冊子番号</th><th class="p-2 text-left">ガラス種類</th><th class="p-2 text-left">通気層</th><th class="p-2">呼称</th><th class="p-2">サイズ</th><th class="p-2">窓枠/内/外</th><th class="p-2">種類</th><th class="p-2 text-left">備考</th></tr></thead>
+              <tbody class="divide-y divide-slate-200">${pj.sash.map(r=>`<tr>
+                <td class="p-2 font-bold">${esc(r.room)}</td><td class="p-2 text-center font-mono">${esc(r.code)}</td>
+                <td class="p-2">${esc(r.glass)}</td><td class="p-2">${esc(r.gas)}</td>
+                <td class="p-2 text-center">${esc(r.call)}</td><td class="p-2 text-center">${esc(r.size)}</td>
+                <td class="p-2 text-center">${esc(r.frame)}/${esc(r.inner)}/${esc(r.outer)}</td>
+                <td class="p-2 text-center">${esc(r.kind)}</td><td class="p-2">${esc(r.note)}</td>
+              </tr>`).join('')}</tbody>
+            </table></div>
+            <div class="text-slate-600 font-bold">${esc(pj.sashNote)}</div>
+          </div>`;
         return;
       }
 
       if (activeTab === 'orders' && canSeeCost()) {
-        const totalCost = (pj.sash || []).reduce((s, r) => s + Number(r.cost || 0), 0);
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-amber-300 p-5 shadow-sm space-y-3">
-            <h2 class="text-base font-extrabold text-amber-900">発注書・原価（マスタ限定）</h2>
-            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm font-extrabold tabular">冊子仕入値合計: ¥${totalCost.toLocaleString()}</div>
-            <textarea rows="6" oninput="currentProject().ordersNote=this.value;saveLocal(false)" class="w-full border border-slate-300 rounded-xl p-3 text-sm" placeholder="発注番号・仕入先メモ">${esc(pj.ordersNote || '')}</textarea>
-          </div>
-        `;
-        return;
-      }
-
-      if (activeTab === 'share' && role === 'master') {
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
-            <h2 class="text-base font-extrabold">物件専用URL（他物件非表示）</h2>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 font-mono break-all">
-              <div><span class="font-sans font-bold text-slate-600">社員URL: </span>${esc(buildRoleUrl('staff'))}</div>
-              <div><span class="font-sans font-bold text-blue-700">施主URL: </span>${esc(buildRoleUrl('customer'))}</div>
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      const tabMeta = TABS.find(t => t.id === activeTab) || { label: activeTab };
-      const linkVal = (pj.links && pj.links[activeTab]) || '';
-      const specVal = (pj.specs && pj.specs[activeTab]) || '';
-      const prodLinks = (pj.productLinks && Array.isArray(pj.productLinks[activeTab])) ? pj.productLinks[activeTab] : [];
-      const subCardsMap = {
-        insulation: [
-          { key: 'kanelite', title: '基礎・床断熱（カネライトフォームスーパー E-Ⅲ）', placeholder: '例：910×1820×50 / 360×1820×90、枚数・仕様メモ' },
-          { key: 'spray', title: '吹付断熱（ジャパン断熱）', placeholder: '例：壁・天井吹付厚、UA値目標、施工メモ' },
-          { key: 'damper', title: '制震ダンパー（IB ミューダムRH）', placeholder: '例：設置箇所・本数・仕様メモ' },
-          { key: 'ventilation', title: '換気システム（給排気・換気部材）', placeholder: '例：第一種/第三種換気、メーカー・型番メモ' }
-        ],
-        electric: [
-          { key: 'lighting', title: '照明一式（住宅照明）', placeholder: '例：Panasonic 照明計画・ダウンライト・シーリング仕様' },
-          { key: 'ventHood', title: '外部換気フード・パイプファン', placeholder: '例：外部フード色・型番・防虫網仕様' }
-        ],
-        fixtures: [
-          { key: 'veritis', title: '室内建具・階段（Panasonic ベリティス）', placeholder: '例：ドア色柄・枠色・段板仕様メモ' },
-          { key: 'hosuba', title: '室内物干し（ZENIYA HOSUBA ZH18MT）', placeholder: '例：設置場所・本数・カラーメモ' }
-        ]
-      };
-      const subCards = subCardsMap[activeTab] || [];
-      const subData = (pj.subSpecs && pj.subSpecs[activeTab]) || {};
-      container.innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <h2 class="text-base font-extrabold">${esc(tabMeta.label)}</h2>
-          <div class="space-y-1">
-            <label class="block text-xs font-bold text-slate-600">商品ページ・参考リンク（URL）</label>
-            <div class="flex gap-2">
-              <input ${canEdit() ? '' : 'disabled'} value="${esc(linkVal)}" oninput="updateLink('${activeTab}', this.value)" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs" placeholder="https://...">
-              ${linkVal ? `<a href="${esc(linkVal)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">開く</a>` : ''}
-            </div>
-          </div>
-          ${subCards.length ? `
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              ${subCards.map(c => `
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div class="text-xs font-extrabold text-slate-800">${esc(c.title)}</div>
-                  <textarea ${canEdit() ? '' : 'disabled'} rows="3" oninput="updateSubSpec('${activeTab}','${c.key}',this.value)" class="w-full border border-slate-300 bg-white rounded-lg p-2.5 text-xs" placeholder="${esc(c.placeholder)}">${esc(subData[c.key] || '')}</textarea>
+        const po = pj.purchaseOrders.find(x => x.id === activePoId) || pj.purchaseOrders[0];
+        const sub = po.rows.reduce((s, r) => s + Number(r.qty || 0) * Number(r.price || 0), 0);
+        const tax = Math.round(sub * 0.1);
+        c.innerHTML = `
+          <div class="print-sheet bg-white rounded-2xl border border-amber-300 p-5 shadow-sm space-y-4 text-xs">
+            <div class="no-print flex flex-wrap gap-1.5">${pj.purchaseOrders.map(x=>`<button type="button" onclick="activePoId='${x.id}';renderAll()" class="px-3 py-1.5 rounded-lg font-bold ${x.id===po.id?'bg-amber-600 text-white':'bg-amber-50 text-amber-900 border border-amber-200'}">${esc(x.title)}</button>`).join('')}</div>
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-3">
+              <div>
+                <h2 class="text-xl font-extrabold tracking-widest">注 文 書</h2>
+                <div class="text-sm font-bold mt-1">${esc(po.title)}</div>
+                <div class="text-slate-600 mt-1 space-y-0.5">
+                  <div>工事名：<span class="font-bold text-slate-900">${esc(pj.meta.name)}</span></div>
+                  <div>納品先・担当：${esc(pj.meta.place)}</div>
+                  <div>作成日：<input value="${esc(po.date)}" onchange="updPoDate(this.value)" class="w-32 border border-amber-300 bg-amber-50/40 rounded px-2 py-0.5 font-bold"></div>
                 </div>
-              `).join('')}
-            </div>
-          ` : ''}
-          <div class="space-y-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-bold text-slate-700">商品URLリスト（標準リンク・追加/削除）</div>
-              ${canEdit() ? `<button type="button" onclick="restoreDefaultProductLinks('${activeTab}')" class="px-2.5 py-1 rounded bg-white border border-slate-300 text-[11px] font-bold text-slate-700">標準リンクに戻す</button>` : ''}
-            </div>
-            ${canEdit() ? `
-              <div class="flex flex-col sm:flex-row gap-2">
-                <input id="prod-link-title" class="sm:w-52 border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-xs" placeholder="商品名・メモ（任意）">
-                <input id="prod-link-url" class="flex-1 border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-xs" placeholder="https://...">
-                <button type="button" onclick="addProductLink('${activeTab}')" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">＋ 追加</button>
               </div>
-            ` : ''}
-            <div class="space-y-1.5">
-              ${prodLinks.map(item => `
-                <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
-                  <div class="min-w-0">
-                    <div class="font-bold text-slate-900 truncate">${esc(item.title)}</div>
-                    <div class="text-[11px] text-slate-500 truncate">${esc(item.url)}</div>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <a href="${esc(item.url)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-slate-900 text-white font-bold">開く</a>
-                    ${canEdit() ? `<button type="button" onclick="delProductLink('${activeTab}','${esc(item.id)}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">削除</button>` : ''}
-                  </div>
+              <div class="text-right space-y-1">
+                <div class="font-extrabold text-sm">株式会社青木工務店</div>
+                <div class="text-[11px] text-slate-600">栃木県栃木市岩舟町下津原187-6</div>
+                <div class="text-[11px] text-slate-600">TEL: 0282-55-7480 / 080-4132-5115</div>
+                <div class="no-print flex justify-end gap-2 pt-2">
+                  <button type="button" onclick="switchTab('products')" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white font-bold">商品リストから選ぶ</button>
+                  <button type="button" onclick="addPoRow()" class="px-3.5 py-1.5 rounded-lg bg-amber-600 text-white font-bold">＋ 行を追加</button>
+                  <button type="button" onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold">発注書をPDF出力</button>
                 </div>
-              `).join('') || '<div class="text-[11px] text-slate-500">登録済みの商品URLはありません。</div>'}
+              </div>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="w-full">
+              <thead class="bg-slate-100"><tr><th class="p-2 text-left w-32">メーカー</th><th class="p-2 text-left">品名</th><th class="p-2 text-left w-36">品番</th><th class="p-2 text-right w-20">数量</th><th class="p-2 text-right w-28">単価（税抜）</th><th class="p-2 text-right w-28">小計</th><th class="p-2 w-12 no-print">削除</th></tr></thead>
+              <tbody class="divide-y divide-slate-200">${po.rows.map((r,i)=>`<tr>
+                <td class="p-1.5"><input class="w-full border rounded px-2 py-1" value="${esc(r.maker)}" onchange="updPoRow(${i},'maker',this.value)"></td>
+                <td class="p-1.5"><input class="w-full border rounded px-2 py-1 font-bold" value="${esc(r.item)}" onchange="updPoRow(${i},'item',this.value)"></td>
+                <td class="p-1.5"><input class="w-full border rounded px-2 py-1 font-mono" value="${esc(r.code)}" onchange="updPoRow(${i},'code',this.value)"></td>
+                <td class="p-1.5"><input type="number" class="w-full border rounded px-2 py-1 text-right" value="${r.qty}" onchange="updPoRow(${i},'qty',this.value)"></td>
+                <td class="p-1.5"><input type="number" class="w-full border border-amber-300 bg-amber-50/40 rounded px-2 py-1 text-right font-bold" value="${r.price}" onchange="updPoRow(${i},'price',this.value)"></td>
+                <td class="p-2 text-right font-bold tabular">${yen(r.qty*r.price)}</td>
+                <td class="p-1.5 text-center no-print"><button type="button" onclick="delPoRow(${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>
+              </tr>`).join('')}</tbody>
+            </table></div>
+            <div class="flex justify-end"><div class="w-full sm:w-72 border border-slate-300 rounded-xl overflow-hidden">
+              <div class="flex justify-between px-3 py-2 border-b bg-slate-50"><span class="font-bold">発注金額（税抜き）</span><span class="font-extrabold tabular">${yen(sub)}</span></div>
+              <div class="flex justify-between px-3 py-2 border-b"><span class="font-bold">消費税（10%）</span><span class="font-bold tabular">${yen(tax)}</span></div>
+              <div class="flex justify-between px-3 py-2.5 bg-slate-900 text-white text-sm"><span class="font-extrabold">発注金額合計</span><span class="font-extrabold tabular">${yen(sub+tax)}</span></div>
+            </div></div>
+          </div>`;
+        return;
+      }
+
+      if (['drawings', 'schedule_docs', 'meetings_docs'].includes(activeTab)) {
+        const f = pj.folders[activeTab];
+        const titleMap = { drawings: '図面フォルダ', schedule_docs: '工程表フォルダ', meetings_docs: '打ち合わせフォルダ' };
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+            <div class="flex items-center justify-between"><h2 class="text-base font-extrabold">${titleMap[activeTab]}</h2><button type="button" onclick="addFolderItem('${activeTab}')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">＋ 資料を追加</button></div>
+            <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-3 rounded-xl border"><span class="font-bold shrink-0">親フォルダURL（全フォルダ共通）：</span><input value="${esc(f.parentUrl)}" onchange="setAllFolderParentUrl(this.value)" class="flex-1 min-w-[200px] border rounded px-2 py-1" placeholder="GoogleドライブURL（入力すると他2フォルダにも自動反映）"><button type="button" onclick="setAllFolderParentUrl(currentProject().folders['${activeTab}'].parentUrl)" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold shrink-0">全フォルダに反映</button>${f.parentUrl?`<a href="${esc(f.parentUrl)}" target="_blank" class="px-3 py-1 rounded bg-slate-900 text-white font-bold shrink-0">開く</a>`:''}</div>
+            <div class="space-y-2">${f.items.map((it,i)=>`<div class="flex flex-wrap gap-2 items-center border p-2.5 rounded-xl"><input value="${esc(it.date)}" onchange="currentProject().folders['${activeTab}'].items[${i}].date=this.value;saveLocal(false)" class="w-28 border rounded px-2 py-1"><input value="${esc(it.name)}" onchange="currentProject().folders['${activeTab}'].items[${i}].name=this.value;saveLocal(false)" placeholder="資料名" class="flex-1 border rounded px-2 py-1"><input value="${esc(it.url)}" onchange="currentProject().folders['${activeTab}'].items[${i}].url=this.value;saveLocal(false);renderAll()" placeholder="URL" class="flex-1 border rounded px-2 py-1">${it.url?`<a href="${esc(it.url)}" target="_blank" class="px-2.5 py-1 rounded bg-blue-600 text-white font-bold">開く</a>`:''}<button type="button" onclick="delFolderItem('${activeTab}',${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">×</button></div>`).join('') || '<div class="text-slate-400">まだ資料がありません。</div>'}</div>
+          </div>`;
+        return;
+      }
+
+      if (activeTab === 'schedule') {
+        const dis = canEdit() ? '' : 'disabled';
+        c.innerHTML = `
+          <div class="print-sheet bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold">配送スケジュール（全${pj.schedule.length}件・編集可）</h2>
+              <div class="no-print flex gap-2">
+                ${canEdit() ? '<button type="button" onclick="addScheduleRow()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">＋ 行を追加</button>' : ''}
+                <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">配送スケジュールをPDF出力</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="w-full">
+              <thead class="bg-slate-100"><tr><th class="p-2 text-left w-28">納品日</th><th class="p-2 text-left">品名・搬入メモ</th>${canEdit()?'<th class="p-2 w-12 no-print">削除</th>':''}</tr></thead>
+              <tbody class="divide-y divide-slate-200">${pj.schedule.map((s,i)=>`<tr>
+                <td class="p-1.5"><input ${dis} value="${esc(s.date)}" onchange="updScheduleRow(${i},'date',this.value)" placeholder="例: 11/17" class="w-full border border-slate-300 rounded px-2 py-1 font-extrabold text-blue-700"></td>
+                <td class="p-1.5"><input ${dis} value="${esc(s.item)}" onchange="updScheduleRow(${i},'item',this.value)" placeholder="品名・AM必着など" class="w-full border border-slate-300 rounded px-2 py-1 font-bold"></td>
+                ${canEdit()?`<td class="p-1.5 text-center no-print"><button type="button" onclick="delScheduleRow(${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>`:''}
+              </tr>`).join('') || '<tr><td colspan="3" class="p-3 text-center text-slate-400">配送予定はありません。</td></tr>'}</tbody>
+            </table></div>
+          </div>`;
+        return;
+      }
+
+      if (activeTab === 'requests') {
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
+            <div class="flex items-center justify-between"><h2 class="text-base font-extrabold">お施主様からの依頼事項</h2><button type="button" onclick="addReq()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">＋ 追加</button></div>
+            <div class="space-y-2">${pj.requests.map((r,i)=>`<div class="flex flex-wrap gap-2 items-center border p-2.5 rounded-xl"><input value="${esc(r.date)}" class="w-28 border rounded px-2 py-1"><select onchange="currentProject().requests[${i}].cat=this.value;saveLocal(false)" class="border rounded px-2 py-1"><option ${r.cat==='水回り'?'selected':''}>水回り</option><option ${r.cat==='外部'?'selected':''}>外部</option><option ${r.cat==='内装'?'selected':''}>内装</option><option ${r.cat==='設備'?'selected':''}>設備</option><option ${r.cat==='その他'?'selected':''}>その他</option></select><input value="${esc(r.text)}" onchange="currentProject().requests[${i}].text=this.value;saveLocal(false)" class="flex-1 border rounded px-2 py-1" placeholder="要望内容"><select onchange="currentProject().requests[${i}].status=this.value;saveLocal(false)" class="border rounded px-2 py-1"><option ${r.status==='未対応'?'selected':''}>未対応</option><option ${r.status==='確認中'?'selected':''}>確認中</option><option ${r.status==='反映済'?'selected':''}>反映済</option></select><button type="button" onclick="delReq(${i})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">×</button></div>`).join('')}</div>
+          </div>`;
+        return;
+      }
+
+      if (activeTab === 'storage') {
+        c.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5 text-xs">
+          <div><h2 class="text-base font-extrabold mb-2">収納関係（南海プライウッド）</h2><div class="overflow-x-auto border rounded-xl"><table class="w-full"><thead class="bg-slate-100"><tr><th class="p-2">階</th><th class="p-2 text-left">箇所</th><th class="p-2 text-left">商品名</th><th class="p-2 text-left">色柄</th><th class="p-2 text-right">金額</th></tr></thead><tbody>${pj.storageRows.map((r,i)=>`<tr class="border-t"><td class="p-2 text-center">${esc(r.floor)}</td><td class="p-2 font-bold">${esc(r.place)}</td><td class="p-2">${esc(r.item)}</td><td class="p-2">${esc(r.color)}</td><td class="p-2 text-right"><input type="number" value="${r.price}" onchange="currentProject().storageRows[${i}].price=Number(this.value||0);saveLocal(false);renderAll()" class="w-24 border border-amber-300 bg-amber-50 rounded px-2 py-1 text-right"></td></tr>`).join('')}</tbody></table></div></div>
+          <div><h2 class="text-base font-extrabold mb-2">エアコン（部屋別手入力）</h2><div class="overflow-x-auto border rounded-xl"><table class="w-full"><thead class="bg-slate-100"><tr><th class="p-2">階</th><th class="p-2 text-left">部屋</th><th class="p-2 text-left">機種・品番</th><th class="p-2 text-left">色</th><th class="p-2 text-right">金額</th></tr></thead><tbody>${pj.acRows.map((r,i)=>`<tr class="border-t"><td class="p-2 text-center">${esc(r.floor)}</td><td class="p-2 font-bold">${esc(r.room)}</td><td class="p-2">${esc(r.model)}</td><td class="p-2">${esc(r.color)}</td><td class="p-2 text-right"><input type="number" value="${r.price}" onchange="currentProject().acRows[${i}].price=Number(this.value||0);saveLocal(false);renderAll()" class="w-24 border border-amber-300 bg-amber-50 rounded px-2 py-1 text-right"></td></tr>`).join('')}</tbody></table></div></div>
+        </div>`;
+        return;
+      }
+
+      if (activeTab === 'projects') {
+        c.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm text-xs"><h2 class="text-base font-extrabold mb-3">物件一覧（${db.projects.length}件）</h2><div class="space-y-2">${db.projects.map(p=>`<div class="flex items-center justify-between p-3 rounded-xl border bg-slate-50"><div><div class="font-extrabold text-sm">${esc(p.meta.name)}</div><div class="text-slate-500">${esc(p.meta.client)} ／ ${esc(p.meta.place)}</div></div><button type="button" onclick="switchProject('${p.id}');switchTab('options')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">開く</button></div>`).join('')}</div></div>`;
+        return;
+      }
+
+      // 商品リスト（商品リスト.pdf 完全収録 ＋ 追加・削除・発注書へ追加）
+      if (!Array.isArray(pj.productList) || pj.productList.length < 50) pj.productList = defaultProductList();
+      const cats = ['すべて', ...Array.from(new Set(pj.productList.map(x => x.cat).filter(Boolean)))];
+      const q = (productSearch || '').trim().toLowerCase();
+      const filtered = pj.productList.map((r, idx) => ({ r, idx })).filter(({ r }) => {
+        if (productFilterCat !== 'すべて' && r.cat !== productFilterCat) return false;
+        if (!q) return true;
+        return `${r.cat} ${r.maker} ${r.name} ${r.code}`.toLowerCase().includes(q);
+      });
+      const disProd = canEdit() ? '' : 'disabled';
+
+      c.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold">商品リスト（全${pj.productList.length}件・表示${filtered.length}件）</h2>
+              <div class="text-[11px] text-slate-500 mt-0.5">追加・編集・削除が可能。「発注書へ追加」で指定シートにそのまま反映できます。</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-[11px] font-bold text-slate-600">追加先発注書：</label>
+              <select onchange="targetPoId=this.value" class="border border-amber-300 bg-amber-50 rounded-lg px-2.5 py-1.5 font-bold">
+                ${pj.purchaseOrders.map(po=>`<option value="${po.id}" ${po.id===targetPoId?'selected':''}>${esc(po.title)}</option>`).join('')}
+              </select>
+              ${canEdit() ? '<button type="button" onclick="addProductRow()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">＋ 商品を追加</button>' : ''}
             </div>
           </div>
-          <textarea ${canEdit() ? '' : 'disabled'} rows="8" oninput="updateSpec('${activeTab}', this.value)" class="w-full border border-slate-300 rounded-xl p-3 text-sm" placeholder="仕様メモを入力">${esc(specVal)}</textarea>
-        </div>
-      `;
-    }
 
-    window.addEventListener('error', (ev) => {
-      const b = document.getElementById('err-banner');
-      if (b) {
-        b.classList.remove('hidden');
-        b.textContent = '表示エラー: ' + (ev && ev.message ? ev.message : '不明');
-      }
-    });
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${cats.map(cat => `<button type="button" onclick="productFilterCat='${esc(cat)}';renderAll()" class="px-2.5 py-1 rounded-full font-bold ${productFilterCat===cat?'bg-slate-900 text-white':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(cat)}</button>`).join('')}
+            <input type="text" value="${esc(productSearch)}" oninput="productSearch=this.value;renderAll()" placeholder="商品名・品番で検索..." class="ml-auto border border-slate-300 rounded-lg px-3 py-1 w-56">
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[65vh] overflow-y-auto">
+            <table class="w-full">
+              <thead class="bg-slate-100 sticky top-0 z-10">
+                <tr>
+                  <th class="p-2 text-left w-32">カテゴリ</th>
+                  <th class="p-2 text-left w-28">メーカー</th>
+                  <th class="p-2 text-left">品名・商品名</th>
+                  <th class="p-2 text-left w-36">品番</th>
+                  <th class="p-2 text-right w-24">定価</th>
+                  <th class="p-2 text-right w-24">net</th>
+                  <th class="p-2 text-center w-28">発注書へ</th>
+                  ${canEdit() ? '<th class="p-2 w-12">削除</th>' : ''}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${filtered.map(({ r, idx }) => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-1.5"><input ${disProd} value="${esc(r.cat)}" onchange="updProductRow(${idx},'cat',this.value)" class="w-full border border-slate-200 rounded px-1.5 py-1"></td>
+                    <td class="p-1.5"><input ${disProd} value="${esc(r.maker)}" onchange="updProductRow(${idx},'maker',this.value)" class="w-full border border-slate-200 rounded px-1.5 py-1"></td>
+                    <td class="p-1.5"><input ${disProd} value="${esc(r.name)}" onchange="updProductRow(${idx},'name',this.value)" class="w-full font-bold border border-slate-200 rounded px-1.5 py-1"></td>
+                    <td class="p-1.5"><input ${disProd} value="${esc(r.code)}" onchange="updProductRow(${idx},'code',this.value)" class="w-full font-mono border border-slate-200 rounded px-1.5 py-1"></td>
+                    <td class="p-1.5"><input ${disProd} type="number" value="${Number(r.listPrice||0)}" onchange="updProductRow(${idx},'listPrice',this.value)" class="w-full text-right border border-slate-200 rounded px-1.5 py-1 tabular"></td>
+                    <td class="p-1.5"><input ${disProd} type="number" value="${Number(r.netPrice||0)}" onchange="updProductRow(${idx},'netPrice',this.value)" class="w-full text-right font-bold border border-amber-300 bg-amber-50/40 rounded px-1.5 py-1 tabular"></td>
+                    <td class="p-1.5 text-center"><button type="button" onclick="addProductToPo(${idx})" class="px-2 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold whitespace-nowrap">＋ 発注書へ</button></td>
+                    ${canEdit() ? `<td class="p-1.5 text-center"><button type="button" onclick="delProductRow(${idx})" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">×</button></td>` : ''}
+                  </tr>`).join('') || '<tr><td colspan="8" class="p-4 text-center text-slate-400">該当する商品がありません。</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
 
     loadLocal();
-    loadGasUrl();
     renderAll();
-    if (gasUrl) {
-      loadFromGas(false);
-    } else {
-      setSyncBadge('ローカル保存', false);
-    }
   </script>
 </body>
 </html>
